@@ -85,6 +85,41 @@ final class SettingManagerPersistenceTest extends TestCase
         }
     }
 
+    public function testCurrentValuesBypassManagedEntitiesAndRequireSynchronizedRowsForLock(): void
+    {
+        [$entityManager, $settings] = $this->services();
+        $db = $entityManager->getConnection();
+        try {
+            $settings->set('application.name', 'Old');
+            $settings->set('feature.enabled', false);
+            $settings->set('brevo.api_key', 'secret-value');
+            $settings->flush();
+            self::assertSame('Old', $settings->get('application.name'));
+            $db->update('symsvel_settings', ['value' => 'New'], ['setting_key' => 'application.name']);
+            self::assertSame(['application.name' => 'New', 'brevo.api_key' => 'secret-value', 'feature.enabled' => '0'],
+                $settings->currentValues(['feature.enabled', 'application.name', 'brevo.api_key']));
+            self::assertSame(['mails.transport' => null], $settings->currentValues(['mails.transport']));
+            try {
+                $settings->currentValues(['application.name'], true);
+                self::fail('Lock must require the caller transaction.');
+            } catch (\LogicException) {
+                self::assertFalse($db->isTransactionActive());
+            }
+            $db->beginTransaction();
+            self::assertSame(['application.name' => 'New'], $settings->currentValues(['application.name'], true));
+            try {
+                $settings->currentValues(['mails.transport'], true);
+                self::fail('An unsynchronized setting must not be used as a locked policy.');
+            } catch (\DomainException) {
+                self::assertTrue($db->isTransactionActive());
+            }
+            $db->rollBack();
+        } finally {
+            if ($db->isTransactionActive()) $db->rollBack();
+            $db->close();
+        }
+    }
+
     public function testChoiceAcceptsOnlyDeclaredValuesAndPreservesStoredValueOnError(): void
     {
         [$entityManager, $settings] = $this->services();
