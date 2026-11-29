@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getProjectBrand } from '../../../../branding';
   const brandName = getProjectBrand();
-  import { onMount } from 'svelte';
+  import { onMount, type Component } from 'svelte';
   import Button from '../../../../components/Button.svelte';
   import Alert from '../../../../components/Alert.svelte';
   import Dropdown from '../../../../components/Dropdown.svelte';
@@ -11,6 +11,18 @@
   import { uiLanguage } from '../../../../api/locales';
   import { boApi } from '../../../../api/session';
   import { settingsCopy, settingsByModule, applySavedSetting, type BoSetting, type BoSettingsResponse } from '../../presentation';
+
+  // Optional modules own their UI and ACL probe; Settings never imports a specific module.
+  type SettingsPanel = {
+    id: string;
+    title: (locale: string) => string;
+    probe: string;
+    component: Component<{ embedded?: boolean }>;
+  };
+  const declaredPanels = Object.values(import.meta.glob<{ settingsPanel?: SettingsPanel }>('../../../*/navigation.ts', { eager: true }))
+    .flatMap(module => module.settingsPanel ? [module.settingsPanel] : []);
+  let panels = $state<SettingsPanel[]>([]);
+  let expandedPanels = $state<Record<string, boolean>>({});
 
   let loading = $state(false);
   let saving = $state<string | null>(null);
@@ -42,9 +54,19 @@
       const response = await boApi<BoSettingsResponse>('/apibo/settings');
       settings = Array.isArray(response.data) ? response.data : [];
       const groupNames = Object.keys(settingsByModule(settings));
-      expandedGroups = Object.fromEntries(groupNames.map((name, index) => [
-        name, expandedGroups[name] ?? index === 0
+      expandedGroups = Object.fromEntries(groupNames.map((name) => [
+        name, expandedGroups[name] ?? false
       ]));
+      const permitted = await Promise.all(declaredPanels.map(async (panel) => {
+        try {
+          await boApi(panel.probe);
+          return panel;
+        } catch {
+          return null;
+        }
+      }));
+      panels = permitted.filter((panel): panel is SettingsPanel => panel !== null);
+      expandedPanels = Object.fromEntries(panels.map(panel => [panel.id, expandedPanels[panel.id] ?? false]));
       drafts = Object.fromEntries(settings.map((item) => [
         item.key, item.secret ? '' : (item.value ?? '')
       ]));
@@ -96,7 +118,7 @@
           {#if error}<Alert kind="error">{error}</Alert>{/if}
           {#if message}<Alert kind="success">{message}</Alert>{/if}
           {#if loading}<p role="status">{t.loading}</p>{/if}
-          {#if !loading && settings.length === 0 && !error}<p>{t.empty}</p>{/if}
+          {#if !loading && settings.length === 0 && panels.length === 0 && !error}<p>{t.empty}</p>{/if}
           {#each Object.entries(groups) as [group, items] (group)}
             <details class="module-group" name="symsvel-settings-groups" bind:open={expandedGroups[group]}>
               <summary><span>{group}</span><small>{items.length}</small></summary>
@@ -143,6 +165,14 @@
                 {/if}
                   </form>
                 {/each}
+              </div>
+            </details>
+          {/each}
+          {#each panels as panel (panel.id)}
+            <details class="module-group" name="symsvel-settings-groups" bind:open={expandedPanels[panel.id]} data-settings-panel={panel.id}>
+              <summary><span>{panel.title(language)}</span></summary>
+              <div class="module-group-fields">
+                <panel.component embedded />
               </div>
             </details>
           {/each}
