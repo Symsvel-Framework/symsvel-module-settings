@@ -165,3 +165,7 @@ La première déclaration initialise une valeur absente ou NULL et ne remplace j
 ## Panneaux BO facultatifs (29/11/2026)
 
 Un module peut exporter `settingsPanel` depuis son `bo/src/lib/modules/<module>/navigation.ts` : `{ id, title(locale), probe, component }`. Le composant accepte la prop facultative `embedded: boolean`; le probe GET `/apibo/...` doit être protégé par les ACL du module. Settings découvre ces exports via un glob eager des modules installés, vérifie le probe, puis rend le composant dans un accordéon natif fermé initialement. Aucun import statique vers un module optionnel, aucune migration ni modification de l'API Settings. Les opérations restent sous la responsabilité du module et de ses ACL serveur ; les panneaux refusés ne sont pas rendus. L'ouverture de Settings nécessite son droit habituel. Actualiser conserve l'état des accordéons autorisés. Les composants doivent supporter le montage en contexte BO et ne pas définir le titre de page en mode embedded.
+
+## English interface fallback (2026-11-29)
+
+Native French and English copy follows the requested normalized language, with English for unsupported locales. Module-owned dictionary keys and generated project overrides keep their existing priority. No account preference, API error code, permission or database value changes. Local CT is required.

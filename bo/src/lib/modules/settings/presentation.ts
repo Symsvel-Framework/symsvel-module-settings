@@ -43,7 +43,7 @@ const texts = {
 };
 export type SettingsCopy = (typeof texts)['fr'];
 export function settingsCopy(language: string | null): SettingsCopy {
-  const base = language?.toLowerCase().split('-')[0] === 'en' ? texts.en : texts.fr;
+  const base = language?.trim().toLowerCase().replace(/_/g, '-').split('-')[0] === 'fr' ? texts.fr : texts.en;
   return Object.fromEntries(Object.entries(base).map(([key, value]) => [
     key, generatedTranslation(language, 'bo.settings.' + key) ?? value
   ])) as SettingsCopy;
