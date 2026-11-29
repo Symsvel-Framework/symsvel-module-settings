@@ -169,3 +169,7 @@ Un module peut exporter `settingsPanel` depuis son `bo/src/lib/modules/<module>/
 ## English interface fallback (2026-11-29)
 
 Native French and English copy follows the requested normalized language, with English for unsupported locales. Module-owned dictionary keys and generated project overrides keep their existing priority. No account preference, API error code, permission or database value changes. Local CT is required.
+
+### Snapshot de configuration révocable
+
+`SettingManager::currentSnapshot(['module.enabled', 'module.secret'], true)` renvoie `values` et `revision` (opaque, 64 hex) dans la transaction existante du consommateur. Une ligne non synchronisée est refusée. Utiliser les valeurs ET la révision dans les empreintes de preuves temporaires : un retour A → B → A ne rétablit pas l'ancienne révision. Le contrat currentValues ne change pas. Ne jamais journaliser les valeurs secrètes, ni les modifier par SQL direct. Voir ADR 0002.

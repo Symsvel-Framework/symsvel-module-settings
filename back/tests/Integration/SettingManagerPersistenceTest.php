@@ -253,4 +253,48 @@ final class SettingManagerPersistenceTest extends TestCase
         }
     }
 
+
+    public function testSnapshotRejectsMissingRowsAndNeverRevivesPreviousRevision(): void
+    {
+        [$em, $settings] = $this->services();
+        $db = $em->getConnection();
+        try {
+            $settings->set('feature.enabled', true);
+            $settings->set('brevo.api_key', 'token-123');
+            $settings->flush();
+            $keys = ['feature.enabled', 'brevo.api_key'];
+            $initial = $settings->currentSnapshot($keys);
+            self::assertSame(['brevo.api_key' => 'token-123', 'feature.enabled' => '1'], $initial['values']);
+            self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/D', $initial['revision']);
+            self::assertSame($initial, $settings->currentSnapshot(array_reverse($keys)));
+            $settings->set('feature.enabled', false);
+            // Unflushed state is not a committed snapshot.
+            self::assertSame($initial, $settings->currentSnapshot($keys));
+            $settings->flush();
+            $disabled = $settings->currentSnapshot($keys);
+            self::assertNotSame($initial['revision'], $disabled['revision']);
+            $settings->set('feature.enabled', true);
+            $settings->flush();
+            $restored = $settings->currentSnapshot($keys);
+            self::assertSame($initial['values'], $restored['values']);
+            self::assertNotSame($initial['revision'], $restored['revision']);
+            $settings->set('feature.enabled', true);
+            $settings->flush();
+            self::assertSame($restored, $settings->currentSnapshot($keys));
+            $db->transactional(function () use ($settings, $keys, $restored): void {
+                self::assertSame($restored, $settings->currentSnapshot($keys, true));
+            });
+            // A legacy row with no marker remains readable and changes on its next mutation.
+            $db->update('symsvel_settings', ['value_revision' => null], ['setting_key' => 'feature.enabled']);
+            $em->clear();
+            $legacy = $settings->currentSnapshot($keys);
+            $settings->set('feature.enabled', false);
+            $settings->flush();
+            self::assertNotSame($legacy['revision'], $settings->currentSnapshot($keys)['revision']);
+            $this->expectException(\DomainException::class);
+            $settings->currentSnapshot(['mails.transport']);
+        } finally {
+            $db->close();
+        }
+    }
 }

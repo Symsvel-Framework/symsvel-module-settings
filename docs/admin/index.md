@@ -102,3 +102,5 @@ Un module peut proposer un paramètre obligatoire déjà renseigné par défaut,
 ## Panneaux de configuration complémentaires (29/11/2026)
 
 Les modules installés peuvent fournir un panneau facultatif dans Paramètres. Le catalogue des traceurs apparaît dans un accordéon Traceurs uniquement si Tracking est installé et que son endpoint de lecture est autorisé. Les droits de modification restent propres au module. Les accordéons sont tous fermés à l'arrivée sur la page ; Actualiser conserve l'état choisi. Aucun changement des valeurs stockées.
+
+Les changements enregistrés dans les paramètres peuvent invalider les autorisations temporaires des modules d'authentification externe, même si les valeurs initiales sont rétablies ensuite. Aucun nouveau paramètre à gérer : la révision est interne à Settings.
