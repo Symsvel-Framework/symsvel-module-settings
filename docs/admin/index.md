@@ -61,7 +61,7 @@ Les libellés de champs texte conservent leur association HTML `for/id` ; pour l
 
 Le groupe de paramètres ouvert est désormais piloté par `bind:open` sur
 chaque `details` natif, avec un état mémorisé par identifiant de module.
-Le premier groupe est ouvert uniquement lors du chargement initial ; une
+Tous les groupes sont fermés au chargement initial ; une
 sauvegarde de valeur ne réinitialise plus le groupe choisi. La propriété HTML
 `name` conserve l'exclusivité native entre accordéons. Une actualisation
 explicite conserve le groupe sélectionné s'il existe encore.
@@ -98,3 +98,7 @@ CI et CT visuel clair/sombre requis.
 ## Valeurs par défaut et paramètres imposés (27/11/2026)
 
 Un module peut proposer un paramètre obligatoire déjà renseigné par défaut, modifiable si aucune contrainte ne s'applique. Un paramètre imposé par le module apparaît en lecture seule avec sa valeur effective ; une requête directe de modification est également refusée. Lors de la synchronisation d'installation, mise à jour ou retrait, la valeur imposée est enregistrée. Après retrait de la contrainte, l'ancien choix antérieur à son activation n'est pas restauré automatiquement. Le responsable peut alors choisir une autre valeur si le module l'autorise. Aucun changement pour les paramètres existants sans ces métadonnées. La validation sur XT avec un module consommateur reste requise.
+
+## Panneaux de configuration complémentaires (29/11/2026)
+
+Les modules installés peuvent fournir un panneau facultatif dans Paramètres. Le catalogue des traceurs apparaît dans un accordéon Traceurs uniquement si Tracking est installé et que son endpoint de lecture est autorisé. Les droits de modification restent propres au module. Les accordéons sont tous fermés à l'arrivée sur la page ; Actualiser conserve l'état choisi. Aucun changement des valeurs stockées.
