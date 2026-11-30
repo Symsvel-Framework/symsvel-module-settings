@@ -54,6 +54,9 @@ jobs:
           mkdir -p assembled-bo/src/lib/modules/settings/routes/settings
           mkdir -p assembled-bo/src/routes/settings
           cp bo/src/lib/modules/settings/*.ts assembled-bo/src/lib/modules/settings/
+          mkdir -p assembled-bo/src/lib/translations/settings assembled-bo/src/lib/translations/qa-settings
+          cp bo/src/lib/translations/*.ts assembled-bo/src/lib/translations/settings/
+          cp bo/tests/fixtures/metadata-translations/*.ts assembled-bo/src/lib/translations/qa-settings/
           cp bo/src/routes/settings/+page.svelte assembled-bo/src/lib/modules/settings/routes/settings/+page.svelte
           cp bo/tests/settings-accordion.e2e.ts assembled-bo/src/routes/
           cat > assembled-bo/src/routes/settings/+page.svelte <<'ROUTE'

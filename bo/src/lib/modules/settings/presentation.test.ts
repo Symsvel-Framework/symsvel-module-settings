@@ -1,6 +1,7 @@
+import { boAlerts } from './navigation';
 import { describe, expect, it } from 'vitest';
 import { moduleId } from './index';
-import { applySavedSetting, groupSettings, settingsByModule, settingsCopy } from './presentation';
+import { applySavedSetting, groupSettings, settingsByModule, settingsCopy, localizeSetting, settingsModuleTitle } from './presentation';
 
 describe('settings BO assembled', () => {
   it('keeps other drafts untouched and does not expose saved secrets', () => {
@@ -39,5 +40,40 @@ describe('settings BO assembled', () => {
     expect(Object.keys(grouped)).toEqual(['auth', 'mails']);
     expect(grouped.auth.map((s) => s.key).sort()).toEqual(['auth.a', 'auth.b']);
     expect(grouped.mails.map((s) => s.key)).toEqual(['mails.sender']);
+  });
+});
+
+describe('native setting metadata dictionaries', () => {
+  const setting = {
+    key: 'qa-settings.delivery', group: 'transport', label: 'Legacy label', type: 'choice' as const,
+    choices: { standard: 'Legacy choice', custom: 'Custom transport' },
+    required: true, secret: false, configured: false, value: 'standard', description: 'Legacy description'
+  };
+  it('resolves module-owned FR/EN metadata and falls back to English', () => {
+    expect(localizeSetting(setting, 'fr-FR')).toMatchObject({
+      label: 'Livraison', description: 'Mode de livraison', choices: { standard: 'Standard FR', custom: 'Custom transport' }
+    });
+    expect(localizeSetting(setting, 'en-US')).toMatchObject({
+      label: 'Delivery', description: 'Delivery method', choices: { standard: 'Standard EN', custom: 'Custom transport' }
+    });
+    expect(localizeSetting(setting, 'de-DE')).toEqual(localizeSetting(setting, 'en'));
+    expect(settingsModuleTitle('qa-settings', 'fr')).toBe('Expédition');
+    expect(settingsModuleTitle('qa-settings', 'de')).toBe('Shipping');
+    expect(settingsModuleTitle('untranslated', 'fr')).toBe('untranslated');
+  });
+  it('preserves canonical identity, values, secrets, and legacy metadata', () => {
+    const localized = localizeSetting(setting, 'fr');
+    expect(localized).toMatchObject({ key: setting.key, group: setting.group, value: 'standard', required: true });
+    expect(setting.label).toBe('Legacy label');
+    expect(localizeSetting({ ...setting, key: 'legacy.delivery' }, 'fr').label).toBe('Legacy label');
+    expect(localizeSetting({ ...setting, description: null, secret: true, value: null }, 'fr')).toMatchObject({ description: null, secret: true, value: null });
+    expect(Object.keys(settingsByModule([localized]))).toEqual(['qa-settings']);
+  });
+  it('localizes required setting alerts using the same owner keys', async () => {
+    const check = async <T>(_path: string): Promise<T> => ({ data: [setting] } as T);
+    expect(await boAlerts(check)).toEqual([{
+      id: 'settings:qa-settings.delivery', path: '/settings',
+      message: { fr: 'Configuration requise : Livraison', en: 'Required setting: Delivery' }
+    }]);
   });
 });

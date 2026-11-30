@@ -104,3 +104,9 @@ Un module peut proposer un paramètre obligatoire déjà renseigné par défaut,
 Les modules installés peuvent fournir un panneau facultatif dans Paramètres. Le catalogue des traceurs apparaît dans un accordéon Traceurs uniquement si Tracking est installé et que son endpoint de lecture est autorisé. Les droits de modification restent propres au module. Les accordéons sont tous fermés à l'arrivée sur la page ; Actualiser conserve l'état choisi. Aucun changement des valeurs stockées.
 
 Les changements enregistrés dans les paramètres peuvent invalider les autorisations temporaires des modules d'authentification externe, même si les valeurs initiales sont rétablies ensuite. Aucun nouveau paramètre à gérer : la révision est interne à Settings.
+
+## Traduction des métadonnées
+
+Les titres d'accordéon, libellés, descriptions et choix disponibles suivent la langue de l'interface BO lorsque le module fournit les dictionnaires natifs. L'anglais sert de repli ; les anciens modules sans dictionnaire conservent leurs libellés historiques. Changer de langue ne modifie aucun paramètre ni brouillon. Les identifiants techniques restent inchangés. Les alertes de configuration obligatoire utilisent les mêmes libellés.
+
+**EN:** Settings accordion titles, labels, descriptions, available choices and required-setting alerts use the current BO language and English fallback when module dictionaries are installed. Older modules without dictionaries retain their original labels. Switching language does not change settings or drafts.
