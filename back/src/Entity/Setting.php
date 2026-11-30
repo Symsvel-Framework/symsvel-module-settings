@@ -23,6 +23,10 @@ class Setting
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $value = null;
 
+    /** Opaque mutation marker; nullable for rows predating the additive migration. */
+    #[ORM\Column(name: 'value_revision', length: 32, nullable: true)]
+    private ?string $valueRevision = null;
+
     public function __construct(string $key)
     {
         $key = trim($key);
@@ -30,6 +34,7 @@ class Setting
             throw new \InvalidArgumentException('Invalid setting key.');
         }
         $this->key = $key;
+        $this->valueRevision = bin2hex(random_bytes(16));
     }
 
     public function getId(): ?int { return $this->id; }
@@ -38,6 +43,9 @@ class Setting
 
     public function setValue(?string $value): void
     {
-        $this->value = $value;
+        if ($this->value !== $value) {
+            $this->valueRevision = bin2hex(random_bytes(16));
+            $this->value = $value;
+        }
     }
 }
