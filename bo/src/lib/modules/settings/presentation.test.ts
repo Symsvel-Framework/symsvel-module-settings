@@ -70,7 +70,10 @@ describe('native setting metadata dictionaries', () => {
     expect(Object.keys(settingsByModule([localized]))).toEqual(['qa-settings']);
   });
   it('localizes required setting alerts using the same owner keys', async () => {
-    const check = async <T>(_path: string): Promise<T> => ({ data: [setting] } as T);
+    const check = async <T>(path: string): Promise<T> => {
+      expect(path).toBe('/apibo/settings');
+      return { data: [setting] } as T;
+    };
     expect(await boAlerts(check)).toEqual([{
       id: 'settings:qa-settings.delivery', path: '/settings',
       message: { fr: 'Configuration requise : Livraison', en: 'Required setting: Delivery' }

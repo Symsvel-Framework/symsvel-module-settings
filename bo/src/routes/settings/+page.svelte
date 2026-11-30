@@ -183,7 +183,7 @@
   .settings { max-width: 1200px; margin: 0 auto; }
   .panel { padding: 28px; background: var(--bo-surface); color: var(--bo-text); border: 1px solid var(--bo-border); border-radius: 14px; }
   .heading { display: flex; align-items: start; justify-content: space-between; gap: 24px; }
-  h1 { margin: 0; } h2 { margin: 28px 0 12px; text-transform: capitalize; }
+  h1 { margin: 0; }
   p, small { color: var(--bo-muted); }
   .module-group { position: relative; border: 1px solid var(--bo-border); border-radius: 10px; margin: 12px 0; overflow: visible; }
   .module-group:focus-within { z-index: 1; }

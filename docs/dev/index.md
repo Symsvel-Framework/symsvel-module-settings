@@ -185,3 +185,9 @@ Les clés de présentation dérivent de la clé canonique `module.parametre` (AD
 ### Native setting metadata (EN)
 
 The BO resolves module-owned `settingMetadata.title` and `settingMetadata.parameters.<parameter>.{label,description,choices.<value>}` through the existing generated translation resolver. Keys derive from canonical ownership, not display text. Project overrides and English fallback retain their native priority. Legacy API strings are retained only when no dictionary entry exists; framework-owned modules must supply FR/EN and use English legacy fallback. The API, inventory, technical groups, choice values, secrets and drafts are unchanged. Required-setting alerts use the same label resolver and native message template. The fixture qualifies the contract; actual module dictionaries and local CT remain required.
+
+### Qualification BO / BO qualification
+
+Le test des alertes vérifie également l'endpoint de lecture `/apibo/settings`, sans argument inutilisé. Le sélecteur `h2` obsolète est retiré ; aucun changement visuel ou fonctionnel. La QA complète reste obligatoire.
+
+The alert test also checks the read endpoint; the obsolete `h2` selector is removed. No visual or functional behavior changes. Full QA remains required.
