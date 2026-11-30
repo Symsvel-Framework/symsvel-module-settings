@@ -21,5 +21,6 @@ export default {
   "session": "Session expirée. Reconnectez-vous.",
   "failure": "Impossible de charger ou enregistrer.",
   "verifying": "Vérification de la session…",
-  "readOnly": "Défini à l’installation · Lecture seule"
+  "readOnly": "Défini à l’installation · Lecture seule",
+  "requiredSetting": "Configuration requise : {label}"
 } as const;

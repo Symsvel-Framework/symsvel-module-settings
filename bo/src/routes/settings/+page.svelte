@@ -10,7 +10,7 @@
   import { ApiError } from '../../../../api/client';
   import { uiLanguage } from '../../../../api/locales';
   import { boApi } from '../../../../api/session';
-  import { settingsCopy, settingsByModule, applySavedSetting, type BoSetting, type BoSettingsResponse } from '../../presentation';
+  import { settingsCopy, settingsByModule, applySavedSetting, localizeSetting, settingsModuleTitle, type BoSetting, type BoSettingsResponse } from '../../presentation';
 
   // Optional modules own their UI and ACL probe; Settings never imports a specific module.
   type SettingsPanel = {
@@ -33,7 +33,7 @@
   let message = $state('');
   const language = $derived($uiLanguage ?? (typeof navigator === 'undefined' ? 'en' : navigator.language));
   const t = $derived(settingsCopy(language));
-  const groups = $derived(settingsByModule(settings));
+  const groups = $derived(settingsByModule(settings.map(item => localizeSetting(item, language))));
 
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
@@ -121,7 +121,7 @@
           {#if !loading && settings.length === 0 && panels.length === 0 && !error}<p>{t.empty}</p>{/if}
           {#each Object.entries(groups) as [group, items] (group)}
             <details class="module-group" name="symsvel-settings-groups" bind:open={expandedGroups[group]}>
-              <summary><span>{group}</span><small>{items.length}</small></summary>
+              <summary><span>{settingsModuleTitle(group, language)}</span><small>{items.length}</small></summary>
               <div class="module-group-fields">
                 {#each items as item (item.key)}
                   <form class="setting" onsubmit={(event) => { event.preventDefault(); void save(item); }}>
@@ -183,7 +183,7 @@
   .settings { max-width: 1200px; margin: 0 auto; }
   .panel { padding: 28px; background: var(--bo-surface); color: var(--bo-text); border: 1px solid var(--bo-border); border-radius: 14px; }
   .heading { display: flex; align-items: start; justify-content: space-between; gap: 24px; }
-  h1 { margin: 0; } h2 { margin: 28px 0 12px; text-transform: capitalize; }
+  h1 { margin: 0; }
   p, small { color: var(--bo-muted); }
   .module-group { position: relative; border: 1px solid var(--bo-border); border-radius: 10px; margin: 12px 0; overflow: visible; }
   .module-group:focus-within { z-index: 1; }

@@ -1,3 +1,6 @@
+import { generatedTranslation } from '../../i18n/generated-translations';
+import { settingLabel } from './presentation';
+
 /** BO navigation belongs to the module; authorization remains in its PHP controller. */
 export const boNavigation = {
   path: '/settings',
@@ -18,8 +21,16 @@ export async function boAlerts(
       id: 'settings:' + setting.key,
       path: '/settings',
       message: {
-        fr: 'Configuration requise : ' + setting.label,
-        en: 'Required setting: ' + setting.label
+        fr: requiredMessage(setting, 'fr'),
+        en: requiredMessage(setting, 'en')
       }
     }));
+}
+
+// Preserve the historic message if a project has not yet assembled the dictionary.
+function requiredMessage(setting: { key: string; label: string }, language: 'fr' | 'en'): string {
+  const label = settingLabel(setting, language);
+  const template = generatedTranslation(language, 'bo.settings.requiredSetting');
+  return template ? template.replaceAll('{label}', () => label)
+    : (language === 'fr' ? 'Configuration requise : ' : 'Required setting: ') + label;
 }

@@ -177,3 +177,17 @@ Native French and English copy follows the requested normalized language, with E
 ### CI isolée de la révision persistante
 
 La branche `feat/persisted-setting-revisions` déclare temporairement son alias Composer `1.0.x-dev` pour satisfaire les dépendances transitives `^1.0` (Auth, Mails). La CI GoogleLogin conserve son alias racine `as dev-dev` pour Users. Les deux alias désignent la même branche, sans remplacement de package ni modification des contraintes des consommateurs. Retirer cet alias de branche de travail lors de l'intégration dans dev, ainsi que les alias racine de CI. La résolution complète est validée par la CI GoogleLogin.
+
+## Internationalisation native des métadonnées Settings
+
+Les clés de présentation dérivent de la clé canonique `module.parametre` (ADR 0001), sans changer le registre, le schéma de l'inventaire (ADR 0002) ni le contrat API. Le module propriétaire déclare dans ses dictionnaires BO FR/EN JSON-compatibles : `settingMetadata.title` pour le titre de son accordéon, `settingMetadata.parameters.<parametre>.label`, `.description` et `.choices.<valeur>` pour les métadonnées du paramètre. Le préfixe public est `bo.<module>.`. Les groupes techniques et les valeurs des choix restent inchangés ; le BO affiche les accordéons par propriétaire. Le résolveur natif applique langue courante, surcharges projet et fallback EN. Si une ancienne définition n'a pas encore de traduction, la chaîne API est conservée pour compatibilité. Chaque module natif doit fournir les deux dictionnaires et convertir ses anciennes chaînes de repli en anglais. La description absente reste absente. La projection Svelte est réactive et ne modifie ni les brouillons, ni les valeurs persistées, ni les secrets. Les alertes Settings réutilisent les mêmes clés de libellé et le message natif `bo.settings.requiredSetting`. La CI assemble un dictionnaire de fixture distinct des sources publiées ; les modules consommateurs doivent encore être qualifiés avec leurs vrais dictionnaires.
+
+### Native setting metadata (EN)
+
+The BO resolves module-owned `settingMetadata.title` and `settingMetadata.parameters.<parameter>.{label,description,choices.<value>}` through the existing generated translation resolver. Keys derive from canonical ownership, not display text. Project overrides and English fallback retain their native priority. Legacy API strings are retained only when no dictionary entry exists; framework-owned modules must supply FR/EN and use English legacy fallback. The API, inventory, technical groups, choice values, secrets and drafts are unchanged. Required-setting alerts use the same label resolver and native message template. The fixture qualifies the contract; actual module dictionaries and local CT remain required.
+
+### Qualification BO / BO qualification
+
+Le test des alertes vérifie également l'endpoint de lecture `/apibo/settings`, sans argument inutilisé. Le sélecteur `h2` obsolète est retiré ; aucun changement visuel ou fonctionnel. La QA complète reste obligatoire.
+
+The alert test also checks the read endpoint; the obsolete `h2` selector is removed. No visual or functional behavior changes. Full QA remains required.

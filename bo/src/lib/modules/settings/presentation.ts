@@ -77,3 +77,33 @@ export function settingsByModule(data: BoSetting[]): Record<string, BoSetting[]>
       return modules;
     }, {});
 }
+
+// Metadata stays module-owned. Derive presentation keys from the canonical
+// owner and parameter, never from translated labels or editable values.
+function metadataPrefix(key: string): string | null {
+  const match = /^([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.([a-zA-Z][a-zA-Z0-9_]*)$/.exec(key);
+  return match ? 'bo.' + match[1] + '.settingMetadata.parameters.' + match[2] : null;
+}
+
+export function settingLabel(item: Pick<BoSetting, 'key' | 'label'>, language: string | null): string {
+  const prefix = metadataPrefix(item.key);
+  return (prefix && generatedTranslation(language, prefix + '.label')) || item.label;
+}
+
+export function settingsModuleTitle(owner: string, language: string | null): string {
+  return generatedTranslation(language, 'bo.' + owner + '.settingMetadata.title') ?? owner;
+}
+
+/** Pure display projection: keep canonical keys, group IDs and choice values. */
+export function localizeSetting(item: BoSetting, language: string | null): BoSetting {
+  const prefix = metadataPrefix(item.key);
+  if (!prefix) return item;
+  return {
+    ...item,
+    label: settingLabel(item, language),
+    description: item.description === null ? null : generatedTranslation(language, prefix + '.description') ?? item.description,
+    ...(item.choices ? { choices: Object.fromEntries(Object.entries(item.choices).map(([value, label]) => [
+      value, generatedTranslation(language, prefix + '.choices.' + value) ?? label
+    ])) } : {})
+  };
+}
