@@ -191,3 +191,9 @@ The BO resolves module-owned `settingMetadata.title` and `settingMetadata.parame
 Le test des alertes vérifie également l'endpoint de lecture `/apibo/settings`, sans argument inutilisé. Le sélecteur `h2` obsolète est retiré ; aucun changement visuel ou fonctionnel. La QA complète reste obligatoire.
 
 The alert test also checks the read endpoint; the obsolete `h2` selector is removed. No visual or functional behavior changes. Full QA remains required.
+
+### Enregistrement natif de la maintenance / Native maintenance registration
+
+FR : `SettingsBundle` enregistre explicitement `NativeSettingsProvider` avec le tag `symsvel.settings.definition_provider`, sans autoconfiguration supplémentaire du fournisseur. Le compiler pass conserve la validation du propriétaire `settings` à partir de l'inventaire réel ; aucune exception à la qualification des clés. Le test de régression compile les définitions du bundle et résout le registre réel avec son itérateur tagué. La déclaration d'un fournisseur dans un registre construit à la main ne suffisait pas à vérifier son enregistrement Symfony. Le test HTTP conjoint reste bloquant.
+
+EN: `SettingsBundle` explicitly registers `NativeSettingsProvider` with the `symsvel.settings.definition_provider` tag, without additional provider autoconfiguration. The compiler pass still validates the `settings` owner against the real inventory; no key qualification exception. The regression test compiles bundle definitions and resolves the actual registry through its tagged iterator. A manually constructed registry did not prove Symfony registration. Joint HTTP qualification remains a blocking check.

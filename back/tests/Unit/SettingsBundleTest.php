@@ -32,7 +32,8 @@ final class SettingsBundleTest extends TestCase
         $builder = new ContainerBuilder();
         $configurator = (new \ReflectionClass(ContainerConfigurator::class))->newInstanceWithoutConstructor();
         (new SettingsBundle())->loadExtension([], $configurator, $builder);
-        self::assertTrue($builder->getDefinition(NativeSettingsProvider::class)->isAutoconfigured());
+        self::assertTrue($builder->getDefinition(NativeSettingsProvider::class)->hasTag('symsvel.settings.definition_provider'));
+        self::assertFalse($builder->getDefinition(NativeSettingsProvider::class)->isAutoconfigured());
         self::assertTrue($builder->getDefinition(FunctionalMaintenance::class)->isAutowired());
     }
 

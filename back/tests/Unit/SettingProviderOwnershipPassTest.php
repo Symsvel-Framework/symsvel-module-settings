@@ -6,6 +6,9 @@ namespace SymSvel\Module\Settings\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use SymSvel\Module\Settings\SettingsBundle;
+use SymSvel\Module\Settings\Service\NativeSettingsProvider;
 use SymSvel\Module\Settings\DependencyInjection\SettingProviderOwnershipPass;
 use SymSvel\Module\Settings\Service\SettingDefinition;
 use SymSvel\Module\Settings\Service\SettingDefinitionProviderInterface;
@@ -67,6 +70,33 @@ final class SettingProviderOwnershipPassTest extends TestCase
             [OwnershipFixtureProvider::class => 'brevo'],
             $container->getDefinition(SettingRegistry::class)->getArgument(1),
         );
+    }
+
+    public function testCompiledBundleRegistryIncludesNativeMaintenanceProvider(): void
+    {
+        file_put_contents($this->root.'/.symsvel/modules.json', json_encode([
+            'schema' => 1,
+            'modules' => [['module' => 'settings', 'path' => dirname(__DIR__, 3)]],
+        ], JSON_THROW_ON_ERROR));
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.project_dir', $this->root);
+        $bundle = new SettingsBundle();
+        $bundle->build($container);
+        $configurator = (new \ReflectionClass(ContainerConfigurator::class))->newInstanceWithoutConstructor();
+        $bundle->loadExtension([], $configurator, $container);
+        // Compile the actual bundle definitions with the actual ownership
+        // pass and tagged iterator. Unrelated HTTP/DB services are not needed.
+        foreach (array_keys($container->getDefinitions()) as $id) {
+            if (!in_array($id, ['service_container', SettingRegistry::class, NativeSettingsProvider::class], true)) {
+                $container->removeDefinition($id);
+            }
+        }
+        $container->getDefinition(SettingRegistry::class)->setPublic(true);
+        $container->compile();
+        $registry = $container->get(SettingRegistry::class);
+        self::assertInstanceOf(SettingRegistry::class, $registry);
+        self::assertCount(1, $registry->all());
+        self::assertSame('0', $registry->get(NativeSettingsProvider::MAINTENANCE_KEY)?->defaultValue);
     }
 
     public function testRejectsProviderOutsideVerifiedModule(): void
