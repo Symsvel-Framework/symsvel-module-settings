@@ -17,6 +17,7 @@ use SymSvel\Module\Settings\Service\PublicSettingFilter;
 use SymSvel\Module\Settings\Service\SettingManager;
 use SymSvel\Module\Settings\Service\NativeSettingsProvider;
 use SymSvel\Module\Settings\Service\FunctionalMaintenance;
+use SymSvel\Module\Settings\Http\FunctionalMaintenanceSubscriber;
 use SymSvel\Module\Settings\Service\SettingInventory;
 use SymSvel\Module\Settings\Service\SettingInventoryDiff;
 use SymSvel\Module\Settings\Service\SettingInventoryStore;
@@ -38,7 +39,7 @@ final class SettingsBundle extends AbstractBundle
 
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
-        foreach ([NativeSettingsProvider::class, FunctionalMaintenance::class, SettingRepository::class, SettingRegistry::class, SettingKeyQualifier::class, SettingManager::class, SettingInventory::class, SettingInventoryDiff::class, SettingInventoryStore::class, SettingInventorySynchronizer::class, SyncSettingsInventoryCommand::class, SettingSecretCipher::class, SettingOnboarding::class, SettingPresentation::class, PublicSettingFilter::class, PublicSettingsController::class, BoSettingsController::class] as $service) {
+        foreach ([NativeSettingsProvider::class, FunctionalMaintenance::class, FunctionalMaintenanceSubscriber::class, SettingRepository::class, SettingRegistry::class, SettingKeyQualifier::class, SettingManager::class, SettingInventory::class, SettingInventoryDiff::class, SettingInventoryStore::class, SettingInventorySynchronizer::class, SyncSettingsInventoryCommand::class, SettingSecretCipher::class, SettingOnboarding::class, SettingPresentation::class, PublicSettingFilter::class, PublicSettingsController::class, BoSettingsController::class] as $service) {
             $builder->register($service, $service)->setAutowired(true)->setAutoconfigured(true);
         }
         $builder->getDefinition(PublicSettingsController::class)->addTag('controller.service_arguments');

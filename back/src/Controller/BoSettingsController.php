@@ -9,6 +9,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use SymSvel\Module\Acls\Access\BoAccessGate;
 use SymSvel\Module\Settings\Service\SettingManager;
+use SymSvel\Module\Settings\Service\NativeSettingsProvider;
+use SymSvel\Module\Settings\Http\FunctionalMaintenanceSubscriber;
 use SymSvel\Module\Settings\Service\SettingPresentation;
 use SymSvel\Module\Settings\Service\SettingRegistry;
 
@@ -71,6 +73,11 @@ final readonly class BoSettingsController
             $this->settings->flush();
         } catch (\InvalidArgumentException) {
             return self::failure(400);
+        }
+        if ($key === NativeSettingsProvider::MAINTENANCE_KEY) {
+            // The successful toggle response must describe the committed state,
+            // not the old admission snapshot used at kernel.request.
+            $request->attributes->set(FunctionalMaintenanceSubscriber::STATE_ATTRIBUTE, $this->settings->currentValues([$key])[$key] === '1');
         }
         return self::reply(['status' => 'updated']);
     }

@@ -11,6 +11,10 @@ use Doctrine\ORM\Tools\SchemaTool;
 use Doctrine\Persistence\ManagerRegistry;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Psr\Log\NullLogger;
+use SymSvel\Module\Settings\Http\FunctionalMaintenanceSubscriber;
 use SymSvel\Module\Acls\Access\BoAccessDecision;
 use SymSvel\Module\Acls\Access\BoAccessGate;
 use SymSvel\Module\Settings\Controller\BoSettingsController;
@@ -158,6 +162,70 @@ final class BoSettingsControllerTest extends TestCase
             self::assertSame(403, $controller->update(self::jsonRequest('/apibo/settings/'.$key, ['value' => true]), $key)->getStatusCode());
             self::assertFalse($maintenance->active());
             self::assertSame(0, (int) $em->getConnection()->fetchOne('SELECT COUNT(*) FROM symsvel_settings'));
+        } finally {
+            $em->getConnection()->close();
+        }
+    }
+
+    public function testFunctionalMaintenanceBlocksBusinessButPreservesAuthenticatedRecovery(): void
+    {
+        [$controller, $em, $maintenance] = $this->fixture();
+        $key = NativeSettingsProvider::MAINTENANCE_KEY;
+        $listener = new FunctionalMaintenanceSubscriber($maintenance, new NullLogger());
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $dispatch = static function (string $path, string $method, string $route = '', array $attributes = []) use ($listener, $kernel): RequestEvent {
+            $request = Request::create($path, $method);
+            $request->attributes->add(['_route' => $route] + $attributes);
+            $event = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
+            $listener->onRequest($event);
+            return $event;
+        };
+
+        try {
+            $event = $dispatch('/api/orders', 'POST');
+            self::assertFalse($event->hasResponse());
+            self::assertFalse($event->getRequest()->attributes->get(FunctionalMaintenanceSubscriber::STATE_ATTRIBUTE));
+            $enable = self::jsonRequest('/apibo/settings/'.$key, ['value' => true]);
+            self::assertSame(200, $controller->update($enable, $key)->getStatusCode());
+            self::assertTrue($enable->attributes->get(FunctionalMaintenanceSubscriber::STATE_ATTRIBUTE));
+
+            foreach ([
+                ['/api/orders', 'POST', 'orders_create'],
+                ['/ap%69/orders', 'POST', 'orders_create'],
+                ['/apiopen/auth/browser/login', 'POST', 'app_login'],
+                ['/apibo/orders', 'GET', 'orders_list'],
+                ['/apibo/settings/mails.sender_email', 'PUT', 'symsvel_settings_bo_update'],
+                ['/apibo/auth/browser/login', 'GET', 'symsvel_auth_browser_login'],
+                ['/apibo/other', 'POST', 'symsvel_auth_browser_login'],
+            ] as [$path, $method, $route]) {
+                $event = $dispatch($path, $method, $route);
+                self::assertTrue($event->hasResponse(), $path);
+                self::assertSame(503, $event->getResponse()->getStatusCode(), $path);
+                self::assertSame('true', $event->getResponse()->headers->get('X-SymSvel-Maintenance'));
+                self::assertTrue($event->getResponse()->headers->hasCacheControlDirective('no-store'));
+                self::assertSame(['maintenance' => true, 'maintenance_mode' => 'functional', 'error' => ['code' => 'maintenance']], json_decode((string) $event->getResponse()->getContent(), true, 8, JSON_THROW_ON_ERROR));
+            }
+
+            foreach ([
+                ['/api/health', 'GET', 'symsvel_core_liveness'],
+                ['/apibo/auth/me', 'GET', 'symsvel_auth_bo_me'],
+                ['/apibo/auth/browser/login', 'POST', 'symsvel_auth_browser_login'],
+                ['/apibo/auth/browser/second-factor', 'POST', 'symsvel_auth_browser_second_factor'],
+                ['/apibo/auth/browser/refresh', 'POST', 'symsvel_auth_browser_refresh'],
+                ['/apibo/auth/browser/logout', 'POST', 'symsvel_auth_browser_logout'],
+                ['/apibo/settings', 'GET', 'symsvel_settings_bo_list'],
+            ] as [$path, $method, $route]) {
+                $event = $dispatch($path, $method, $route);
+                self::assertFalse($event->hasResponse(), $path);
+                self::assertTrue($event->getRequest()->attributes->get(FunctionalMaintenanceSubscriber::STATE_ATTRIBUTE));
+            }
+            $event = $dispatch('/apibo/settings/'.$key, 'PUT', 'symsvel_settings_bo_update', ['key' => $key]);
+            self::assertFalse($event->hasResponse());
+            // The endpoint itself still owns authentication and ACL.
+            $disable = self::jsonRequest('/apibo/settings/'.$key, ['value' => false]);
+            self::assertSame(200, $controller->update($disable, $key)->getStatusCode());
+            self::assertFalse($disable->attributes->get(FunctionalMaintenanceSubscriber::STATE_ATTRIBUTE));
+            self::assertFalse($dispatch('/api/orders', 'POST')->hasResponse());
         } finally {
             $em->getConnection()->close();
         }
