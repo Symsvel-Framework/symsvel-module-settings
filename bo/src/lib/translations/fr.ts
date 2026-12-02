@@ -22,5 +22,14 @@ export default {
   "failure": "Impossible de charger ou enregistrer.",
   "verifying": "Vérification de la session…",
   "readOnly": "Défini à l’installation · Lecture seule",
-  "requiredSetting": "Configuration requise : {label}"
+  "requiredSetting": "Configuration requise : {label}",
+  "settingMetadata": {
+    "title": "Paramètres généraux",
+    "parameters": {
+      "maintenance": {
+        "label": "Mode maintenance",
+        "description": "Restreindre temporairement l’accès aux applications sans modifier la maintenance technique de livraison."
+      }
+    }
+  }
 } as const;

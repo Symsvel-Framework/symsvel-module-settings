@@ -19,13 +19,15 @@ use SymSvel\Module\Settings\Repository\SettingRepository;
 use SymSvel\Module\Settings\Service\SettingDefinition;
 use SymSvel\Module\Settings\Service\SettingDefinitionProviderInterface;
 use SymSvel\Module\Settings\Service\SettingManager;
+use SymSvel\Module\Settings\Service\NativeSettingsProvider;
+use SymSvel\Module\Settings\Service\FunctionalMaintenance;
 use SymSvel\Module\Settings\Service\SettingPresentation;
 use SymSvel\Module\Settings\Service\SettingRegistry;
 use SymSvel\Module\Settings\Service\SettingSecretCipher;
 
 final class BoSettingsControllerTest extends TestCase
 {
-    /** @return array{BoSettingsController, EntityManager} */
+    /** @return array{BoSettingsController, EntityManager, FunctionalMaintenance} */
     private function fixture(int $status = 200): array
     {
         if (!extension_loaded('pdo_sqlite')) {
@@ -48,7 +50,7 @@ final class BoSettingsControllerTest extends TestCase
                 yield new SettingDefinition('example.enabled', 'Enabled', type: 'boolean', required: true, defaultValue: '1');
             }
         };
-        $registry = new SettingRegistry([$provider]);
+        $registry = new SettingRegistry([$provider, new NativeSettingsProvider()]);
         $settings = new SettingManager(
             $registry, new SettingRepository($managerRegistry), $em,
             new SettingSecretCipher('settings-test-secret-for-bo'),
@@ -65,7 +67,7 @@ final class BoSettingsControllerTest extends TestCase
                     : new BoAccessDecision($this->status);
             }
         };
-        return [new BoSettingsController($gate, $settings, $registry, new SettingPresentation()), $em];
+        return [new BoSettingsController($gate, $settings, $registry, new SettingPresentation()), $em, new FunctionalMaintenance($settings)];
     }
 
     public function testUpdatesValuesAndNeverExposesSecret(): void
@@ -118,6 +120,43 @@ final class BoSettingsControllerTest extends TestCase
                 self::jsonRequest('/apibo/settings/mails.sender_email', ['value' => 'changed@example.test']),
                 'mails.sender_email',
             )->getStatusCode());
+            self::assertSame(0, (int) $em->getConnection()->fetchOne('SELECT COUNT(*) FROM symsvel_settings'));
+        } finally {
+            $em->getConnection()->close();
+        }
+    }
+
+    public function testFunctionalMaintenanceDefaultsOffAndUsesPersistedBoolean(): void
+    {
+        [$controller, $em, $maintenance] = $this->fixture();
+        $key = NativeSettingsProvider::MAINTENANCE_KEY;
+        $path = '/apibo/settings/'.$key;
+        try {
+            self::assertFalse($maintenance->active());
+            $indexed = array_column(json_decode((string) $controller->list(Request::create('/apibo/settings'))->getContent(), true, 8, JSON_THROW_ON_ERROR)['data'], null, 'key');
+            self::assertSame('0', $indexed[$key]['value']);
+            self::assertSame('boolean', $indexed[$key]['type']);
+            self::assertFalse($indexed[$key]['public']);
+            self::assertTrue($indexed[$key]['editable']);
+            self::assertSame(200, $controller->update(self::jsonRequest($path, ['value' => true]), $key)->getStatusCode());
+            $em->clear();
+            self::assertTrue($maintenance->active());
+            self::assertSame(400, $controller->update(self::jsonRequest($path, ['value' => 'invalid']), $key)->getStatusCode());
+            self::assertTrue($maintenance->active());
+            self::assertSame(200, $controller->update(self::jsonRequest($path, ['value' => false]), $key)->getStatusCode());
+            self::assertFalse($maintenance->active());
+        } finally {
+            $em->getConnection()->close();
+        }
+    }
+
+    public function testUnauthorizedMaintenanceChangeIsRefused(): void
+    {
+        [$controller, $em, $maintenance] = $this->fixture(403);
+        try {
+            $key = NativeSettingsProvider::MAINTENANCE_KEY;
+            self::assertSame(403, $controller->update(self::jsonRequest('/apibo/settings/'.$key, ['value' => true]), $key)->getStatusCode());
+            self::assertFalse($maintenance->active());
             self::assertSame(0, (int) $em->getConnection()->fetchOne('SELECT COUNT(*) FROM symsvel_settings'));
         } finally {
             $em->getConnection()->close();

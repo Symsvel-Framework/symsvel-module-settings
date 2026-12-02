@@ -80,3 +80,15 @@ describe('native setting metadata dictionaries', () => {
     }]);
   });
 });
+
+
+describe('functional maintenance metadata', () => {
+  it('uses the native dictionaries for FR, EN and fallback', () => {
+    const item = { key: 'settings.maintenance', group: 'general', label: 'Maintenance mode', type: 'boolean' as const, required: true, secret: false, configured: true, value: '0', description: 'Fallback' };
+    expect(localizeSetting(item, 'fr')).toMatchObject({ label: 'Mode maintenance', description: 'Restreindre temporairement l’accès aux applications sans modifier la maintenance technique de livraison.', value: '0' });
+    expect(localizeSetting(item, 'en')).toMatchObject({ label: 'Maintenance mode', description: 'Temporarily restrict application access without changing technical deployment maintenance.' });
+    expect(localizeSetting(item, 'de')).toEqual(localizeSetting(item, 'en'));
+    expect(settingsModuleTitle('settings', 'fr')).toBe('Paramètres généraux');
+    expect(settingsModuleTitle('settings', 'en')).toBe('General settings');
+  });
+});

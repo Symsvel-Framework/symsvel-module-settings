@@ -39,3 +39,9 @@ $email = $settings->get('catalogue.contact_email');
 ~~~
 
 get retourne une chaîne ou null. Une clé inconnue est refusée. Pour écrire depuis un service autorisé, utilisez set puis flush ; les valeurs sont validées selon leur définition. Les opérations de cycle de vie du module synchronisent les définitions ; ne créez pas arbitrairement de lignes dans la table Settings.
+
+## Maintenance fonctionnelle / Functional maintenance
+
+FR : `NativeSettingsProvider` déclare `settings.maintenance` (booléen obligatoire avec défaut `0`, non public, non bloquant pour le Setup). `FunctionalMaintenance::active()` utilise `SettingManager::currentValues()` pour lire la valeur persistée sans identity map ORM ; une valeur invalide est refusée. Aucun accès au fichier de maintenance technique et aucune migration SQL supplémentaire. Le contrôle HTTP et les exceptions BO seront raccordés séparément conformément à l'ADR 0013 du Back.
+
+EN: `NativeSettingsProvider` declares `settings.maintenance` (required boolean default `0`, non-public, non-blocking for Setup). `FunctionalMaintenance::active()` reads persisted state through `SettingManager::currentValues()`, bypassing the ORM identity map; invalid values are rejected. No technical marker access or additional SQL migration. HTTP enforcement and BO exceptions are integrated separately under Back ADR 0013.
