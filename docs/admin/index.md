@@ -110,3 +110,15 @@ Les changements enregistrés dans les paramètres peuvent invalider les autorisa
 Les titres d'accordéon, libellés, descriptions et choix disponibles suivent la langue de l'interface BO lorsque le module fournit les dictionnaires natifs. L'anglais sert de repli ; les anciens modules sans dictionnaire conservent leurs libellés historiques. Changer de langue ne modifie aucun paramètre ni brouillon. Les identifiants techniques restent inchangés. Les alertes de configuration obligatoire utilisent les mêmes libellés.
 
 **EN:** Settings accordion titles, labels, descriptions, available choices and required-setting alerts use the current BO language and English fallback when module dictionaries are installed. Older modules without dictionaries retain their original labels. Switching language does not change settings or drafts.
+
+## Maintenance fonctionnelle / Functional maintenance (ADR 0013)
+
+FR : dans Paramètres > Paramètres généraux, le booléen `settings.maintenance` est désactivé par défaut. Les droits `settings:list` et `settings:update` existants gouvernent sa lecture et sa modification. Il est stocké exclusivement en base et la synchronisation conserve le choix de l'administrateur. La CD ne doit jamais modifier ce réglage. Ce lot préparatoire fournit le paramètre et la lecture persistante, mais ne bloque pas encore les interfaces : ne pas considérer la maintenance fonctionnelle comme opérationnelle avant le raccordement API/BO/App/Front et les CT.
+
+EN: Settings > General settings exposes the boolean `settings.maintenance`, disabled by default. Existing `settings:list` and `settings:update` permissions govern reads and edits. It is stored exclusively in the database; synchronization preserves the administrator's choice. CD must never change it. This preparatory lot provides the setting and persisted read, not application blocking yet. Functional maintenance requires the API/BO/App/Front integration and CTs before use.
+
+### Protection HTTP / HTTP protection (lot en cours / work in progress)
+
+FR : lorsque la maintenance fonctionnelle est active, les requêtes des trois familles API sont refusées avant leur contrôleur (503, code maintenance). Seules les routes exactes de connexion/renouvellement/2FA/déconnexion BO, d'identité BO, de lecture Settings et de modification du seul booléen maintenance restent disponibles avec leurs contrôles Auth/ACL habituels ; la sonde GET /api/health reste accessible pour le futur sondage. Les autres écritures BO sont bloquées. Le contrat global des réponses normales et les pages Svelte restent à raccorder. Une panne de lecture du réglage n'est pas assimilée à une maintenance confirmée.
+
+EN: active functional maintenance rejects all three API families before their controller (503, maintenance code). Only exact BO login/refresh/2FA/logout, identity, Settings read and the maintenance toggle routes remain available under existing Auth/ACL checks; GET /api/health remains reachable for future polling. Other BO writes are blocked. The normal response contract and Svelte pages still need integration. A setting read failure is not reported as confirmed maintenance.

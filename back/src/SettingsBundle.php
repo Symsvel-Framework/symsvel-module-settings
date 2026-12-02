@@ -15,6 +15,9 @@ use SymSvel\Module\Settings\Controller\BoSettingsController;
 use SymSvel\Module\Settings\Repository\SettingRepository;
 use SymSvel\Module\Settings\Service\PublicSettingFilter;
 use SymSvel\Module\Settings\Service\SettingManager;
+use SymSvel\Module\Settings\Service\NativeSettingsProvider;
+use SymSvel\Module\Settings\Service\FunctionalMaintenance;
+use SymSvel\Module\Settings\Http\FunctionalMaintenanceSubscriber;
 use SymSvel\Module\Settings\Service\SettingInventory;
 use SymSvel\Module\Settings\Service\SettingInventoryDiff;
 use SymSvel\Module\Settings\Service\SettingInventoryStore;
@@ -36,9 +39,14 @@ final class SettingsBundle extends AbstractBundle
 
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
-        foreach ([SettingRepository::class, SettingRegistry::class, SettingKeyQualifier::class, SettingManager::class, SettingInventory::class, SettingInventoryDiff::class, SettingInventoryStore::class, SettingInventorySynchronizer::class, SyncSettingsInventoryCommand::class, SettingSecretCipher::class, SettingOnboarding::class, SettingPresentation::class, PublicSettingFilter::class, PublicSettingsController::class, BoSettingsController::class] as $service) {
+        foreach ([FunctionalMaintenance::class, FunctionalMaintenanceSubscriber::class, SettingRepository::class, SettingRegistry::class, SettingKeyQualifier::class, SettingManager::class, SettingInventory::class, SettingInventoryDiff::class, SettingInventoryStore::class, SettingInventorySynchronizer::class, SyncSettingsInventoryCommand::class, SettingSecretCipher::class, SettingOnboarding::class, SettingPresentation::class, PublicSettingFilter::class, PublicSettingsController::class, BoSettingsController::class] as $service) {
             $builder->register($service, $service)->setAutowired(true)->setAutoconfigured(true);
         }
+        // Bundle-owned providers use the same explicit tag as other native
+        // modules. Do not rely on interface attribute discovery for this
+        // required setting, or add a second tag through autoconfiguration.
+        $builder->register(NativeSettingsProvider::class, NativeSettingsProvider::class)
+            ->addTag('symsvel.settings.definition_provider');
         $builder->getDefinition(PublicSettingsController::class)->addTag('controller.service_arguments');
         $builder->getDefinition(BoSettingsController::class)->addTag('controller.service_arguments');
         $builder->register(SettingsPermissionProvider::class, SettingsPermissionProvider::class)
