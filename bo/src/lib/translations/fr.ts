@@ -25,6 +25,7 @@ export default {
   "requiredSetting": "Configuration requise : {label}",
   "settingMetadata": {
     "title": "Paramètres généraux",
+    "maintenanceTitle": "Maintenance",
     "parameters": {
       "maintenance": {
         "label": "Mode maintenance",

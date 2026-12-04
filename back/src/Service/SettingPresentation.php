@@ -11,12 +11,16 @@ final class SettingPresentation
 {
     /**
      * @param callable(string): ?string $read
+     * @param list<string>|null $onlyKeys Null retains the complete projection.
      * @return list<array{key: string, label: string, group: string, type: string, required: bool, secret: bool, public: bool, blocking: bool, description: ?string, choices: array<string, string>, editable: bool, configured: bool, value: ?string}>
      */
-    public function all(SettingRegistry $registry, callable $read): array
+    public function all(SettingRegistry $registry, callable $read, ?array $onlyKeys = null): array
     {
         $result = [];
         foreach ($registry->all() as $definition) {
+            if ($onlyKeys !== null && !in_array($definition->key, $onlyKeys, true)) {
+                continue;
+            }
             $value = $read($definition->key);
             $configured = $value !== null && trim($value) !== '';
             $result[] = [

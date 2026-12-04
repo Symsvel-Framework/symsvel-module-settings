@@ -7,10 +7,11 @@
   import Dropdown from '../../../../components/Dropdown.svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { ApiError } from '../../../../api/client';
+  import { ApiError, apiBaseUrl } from '../../../../api/client';
+  import { maintenanceState, probeMaintenance } from '../../../../api/maintenance';
   import { uiLanguage } from '../../../../api/locales';
   import { boApi } from '../../../../api/session';
-  import { settingsCopy, settingsByModule, applySavedSetting, localizeSetting, settingsModuleTitle, type BoSetting, type BoSettingsResponse } from '../../presentation';
+  import { settingsCopy, settingsByModule, applySavedSetting, localizeSetting, settingsModuleTitle, MAINTENANCE_KEY, MAINTENANCE_GROUP, type BoSetting, type BoSettingsResponse } from '../../presentation';
 
   // Optional modules own their UI and ACL probe; Settings never imports a specific module.
   type SettingsPanel = {
@@ -33,7 +34,9 @@
   let message = $state('');
   const language = $derived($uiLanguage ?? (typeof navigator === 'undefined' ? 'en' : navigator.language));
   const t = $derived(settingsCopy(language));
-  const groups = $derived(settingsByModule(settings.map(item => localizeSetting(item, language))));
+  const restricted = $derived($maintenanceState === 'functional' || settings.some(item => item.key === MAINTENANCE_KEY && item.value === '1'));
+  const groups = $derived(settingsByModule(settings.filter(item => !restricted || item.key === MAINTENANCE_KEY).map(item => localizeSetting(item, language))));
+  let loadRevision = 0;
 
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
@@ -48,16 +51,23 @@
   }
 
   async function reload(): Promise<void> {
+    const revision = ++loadRevision;
     loading = true;
     error = '';
     try {
       const response = await boApi<BoSettingsResponse>('/apibo/settings');
+      if (revision !== loadRevision) return;
       settings = Array.isArray(response.data) ? response.data : [];
+      if (restricted) {
+        settings = settings.filter(item => item.key === MAINTENANCE_KEY);
+        panels = [];
+        expandedGroups = { [MAINTENANCE_GROUP]: true };
+      }
       const groupNames = Object.keys(settingsByModule(settings));
       expandedGroups = Object.fromEntries(groupNames.map((name) => [
         name, expandedGroups[name] ?? false
       ]));
-      const permitted = await Promise.all(declaredPanels.map(async (panel) => {
+      const permitted = restricted ? [] : await Promise.all(declaredPanels.map(async (panel) => {
         try {
           await boApi(panel.probe);
           return panel;
@@ -65,20 +75,32 @@
           return null;
         }
       }));
-      panels = permitted.filter((panel): panel is SettingsPanel => panel !== null);
+      if (revision !== loadRevision) return;
+      panels = restricted ? [] : permitted.filter((panel): panel is SettingsPanel => panel !== null);
       expandedPanels = Object.fromEntries(panels.map(panel => [panel.id, expandedPanels[panel.id] ?? false]));
       drafts = Object.fromEntries(settings.map((item) => [
         item.key, item.secret ? '' : (item.value ?? '')
       ]));
     } catch (cause) {
-      error = explain(cause);
+      if (revision === loadRevision) error = explain(cause);
     } finally {
-      loading = false;
+      if (revision === loadRevision) loading = false;
     }
   }
 
   onMount(() => {
-    void reload();
+    let previous: boolean | undefined;
+    const unsubscribe = maintenanceState.subscribe(state => {
+      const active = state === 'functional';
+      const changed = previous !== undefined && previous !== active;
+      const initial = previous === undefined;
+      previous = active;
+      if (initial || (changed && saving === null)) {
+        if (changed) window.dispatchEvent(new Event('symsvel:navigation-changed'));
+        void reload();
+      }
+    });
+    return () => { unsubscribe(); ++loadRevision; };
   });
 
   async function save(item: BoSetting): Promise<void> {
@@ -98,6 +120,12 @@
       if (item.secret) drafts = { ...drafts, [item.key]: '' };
       message = t.saved;
       window.dispatchEvent(new Event('symsvel:alerts-changed'));
+      if (item.key === MAINTENANCE_KEY) {
+        // Only a fresh health probe can lift an observed restriction in the host.
+        await probeMaintenance(apiBaseUrl());
+        await reload();
+        window.dispatchEvent(new Event('symsvel:navigation-changed'));
+      }
       if (item.key === 'languages.multilingual') {
         window.dispatchEvent(new Event('symsvel:navigation-changed'));
       }
@@ -168,7 +196,7 @@
               </div>
             </details>
           {/each}
-          {#each panels as panel (panel.id)}
+          {#each (restricted ? [] : panels) as panel (panel.id)}
             <details class="module-group" name="symsvel-settings-groups" bind:open={expandedPanels[panel.id]} data-settings-panel={panel.id}>
               <summary><span>{panel.title(language)}</span></summary>
               <div class="module-group-fields">

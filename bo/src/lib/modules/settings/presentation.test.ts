@@ -1,7 +1,7 @@
 import { boAlerts } from './navigation';
 import { describe, expect, it } from 'vitest';
 import { moduleId } from './index';
-import { applySavedSetting, groupSettings, settingsByModule, settingsCopy, localizeSetting, settingsModuleTitle } from './presentation';
+import { applySavedSetting, groupSettings, settingsByModule, settingsCopy, localizeSetting, settingsModuleTitle, MAINTENANCE_GROUP } from './presentation';
 
 describe('settings BO assembled', () => {
   it('keeps other drafts untouched and does not expose saved secrets', () => {
@@ -90,5 +90,12 @@ describe('functional maintenance metadata', () => {
     expect(localizeSetting(item, 'de')).toEqual(localizeSetting(item, 'en'));
     expect(settingsModuleTitle('settings', 'fr')).toBe('Paramètres généraux');
     expect(settingsModuleTitle('settings', 'en')).toBe('General settings');
+    expect(settingsModuleTitle(MAINTENANCE_GROUP, 'fr')).toBe('Maintenance');
+    expect(settingsModuleTitle(MAINTENANCE_GROUP, 'en')).toBe('Maintenance');
+    expect(settingsModuleTitle(MAINTENANCE_GROUP, 'de')).toBe('Maintenance');
+    const grouped = settingsByModule([item, { ...item, key: 'settings.other' }, { ...item, key: 'mails.other', group: 'maintenance' }]);
+    expect(grouped[MAINTENANCE_GROUP].map(s => s.key)).toEqual(['settings.maintenance']);
+    expect(grouped.settings.map(s => s.key)).toEqual(['settings.other']);
+    expect(grouped.mails.map(s => s.key)).toEqual(['mails.other']);
   });
 });

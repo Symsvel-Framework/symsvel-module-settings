@@ -66,13 +66,16 @@ export function groupSettings(data: BoSetting[]): Record<string, BoSetting[]> {
 }
 
 
-/** Use the qualified setting owner, not its arbitrary presentation subgroup. */
+export const MAINTENANCE_KEY = 'settings.maintenance';
+export const MAINTENANCE_GROUP = 'settings:maintenance';
+
+/** Group by owner, except the native maintenance recovery block. */
 export function settingsByModule(data: BoSetting[]): Record<string, BoSetting[]> {
   return [...data]
     .sort((a, b) => a.key.split('.')[0].localeCompare(b.key.split('.')[0]) ||
       a.group.localeCompare(b.group) || a.label.localeCompare(b.label))
     .reduce<Record<string, BoSetting[]>>((modules, item) => {
-      const owner = item.key.split('.')[0];
+      const owner = item.key === MAINTENANCE_KEY ? MAINTENANCE_GROUP : item.key.split('.')[0];
       (modules[owner] ??= []).push(item);
       return modules;
     }, {});
@@ -91,6 +94,10 @@ export function settingLabel(item: Pick<BoSetting, 'key' | 'label'>, language: s
 }
 
 export function settingsModuleTitle(owner: string, language: string | null): string {
+  if (owner === MAINTENANCE_GROUP) {
+    return generatedTranslation(language, 'bo.settings.settingMetadata.maintenanceTitle') ??
+      generatedTranslation('en', 'bo.settings.settingMetadata.maintenanceTitle') ?? owner;
+  }
   return generatedTranslation(language, 'bo.' + owner + '.settingMetadata.title') ?? owner;
 }
 

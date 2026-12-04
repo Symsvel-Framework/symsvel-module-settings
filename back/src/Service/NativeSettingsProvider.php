@@ -14,7 +14,7 @@ final class NativeSettingsProvider implements SettingDefinitionProviderInterface
         yield new SettingDefinition(
             key: self::MAINTENANCE_KEY,
             label: 'Maintenance mode',
-            group: 'general',
+            group: 'maintenance',
             type: 'boolean',
             required: true,
             description: 'Temporarily restrict application access without changing technical deployment maintenance.',

@@ -140,6 +140,7 @@ final class BoSettingsControllerTest extends TestCase
             $indexed = array_column(json_decode((string) $controller->list(Request::create('/apibo/settings'))->getContent(), true, 8, JSON_THROW_ON_ERROR)['data'], null, 'key');
             self::assertSame('0', $indexed[$key]['value']);
             self::assertSame('boolean', $indexed[$key]['type']);
+            self::assertSame('maintenance', $indexed[$key]['group']);
             self::assertFalse($indexed[$key]['public']);
             self::assertTrue($indexed[$key]['editable']);
             self::assertSame(200, $controller->update(self::jsonRequest($path, ['value' => true]), $key)->getStatusCode());
@@ -219,6 +220,11 @@ final class BoSettingsControllerTest extends TestCase
                 self::assertFalse($event->hasResponse(), $path);
                 self::assertTrue($event->getRequest()->attributes->get(FunctionalMaintenanceSubscriber::STATE_ATTRIBUTE));
             }
+            $list = $dispatch('/apibo/settings', 'GET', 'symsvel_settings_bo_list');
+            $data = json_decode((string) $controller->list($list->getRequest())->getContent(), true, 8, JSON_THROW_ON_ERROR)['data'];
+            self::assertSame([$key], array_column($data, 'key'));
+            self::assertSame('1', $data[0]['value']);
+            self::assertSame('maintenance', $data[0]['group']);
             $event = $dispatch('/apibo/settings/'.$key, 'PUT', 'symsvel_settings_bo_update', ['key' => $key]);
             self::assertFalse($event->hasResponse());
             // The endpoint itself still owns authentication and ACL.
@@ -226,6 +232,10 @@ final class BoSettingsControllerTest extends TestCase
             self::assertSame(200, $controller->update($disable, $key)->getStatusCode());
             self::assertFalse($disable->attributes->get(FunctionalMaintenanceSubscriber::STATE_ATTRIBUTE));
             self::assertFalse($dispatch('/api/orders', 'POST')->hasResponse());
+            $list = $dispatch('/apibo/settings', 'GET', 'symsvel_settings_bo_list');
+            $data = json_decode((string) $controller->list($list->getRequest())->getContent(), true, 8, JSON_THROW_ON_ERROR)['data'];
+            self::assertCount(5, $data);
+            self::assertContains('mails.sender_email', array_column($data, 'key'));
         } finally {
             $em->getConnection()->close();
         }

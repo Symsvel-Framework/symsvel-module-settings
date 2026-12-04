@@ -34,6 +34,8 @@ final readonly class BoSettingsController
         }
         return self::reply(['data' => $this->presentation->all(
             $this->registry, fn (string $key): ?string => $this->settings->get($key),
+            $request->attributes->get(FunctionalMaintenanceSubscriber::STATE_ATTRIBUTE) === true
+                ? [NativeSettingsProvider::MAINTENANCE_KEY] : null,
         )]);
     }
 
