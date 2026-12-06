@@ -1,7 +1,13 @@
 name: QA
-on: [push, pull_request]
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
 concurrency:
-  group: settings-qa-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   test:
@@ -48,7 +54,11 @@ jobs:
           mkdir -p assembled-bo/src/lib/modules/settings/routes/settings
           mkdir -p assembled-bo/src/routes/settings
           cp bo/src/lib/modules/settings/*.ts assembled-bo/src/lib/modules/settings/
+          mkdir -p assembled-bo/src/lib/translations/settings assembled-bo/src/lib/translations/qa-settings
+          cp bo/src/lib/translations/*.ts assembled-bo/src/lib/translations/settings/
+          cp bo/tests/fixtures/metadata-translations/*.ts assembled-bo/src/lib/translations/qa-settings/
           cp bo/src/routes/settings/+page.svelte assembled-bo/src/lib/modules/settings/routes/settings/+page.svelte
+          cp bo/tests/settings-accordion.e2e.ts assembled-bo/src/routes/
           cat > assembled-bo/src/routes/settings/+page.svelte <<'ROUTE'
           <script lang="ts">
             import ModulePage from '#lib/modules/settings/routes/settings/+page.svelte';
@@ -71,3 +81,4 @@ jobs:
           npm run lint
           npm run build
           npm run test:unit -- --run
+          npx playwright test src/routes/settings-accordion.e2e.ts

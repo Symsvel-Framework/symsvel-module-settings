@@ -85,6 +85,41 @@ final class SettingManagerPersistenceTest extends TestCase
         }
     }
 
+    public function testCurrentValuesBypassManagedEntitiesAndRequireSynchronizedRowsForLock(): void
+    {
+        [$entityManager, $settings] = $this->services();
+        $db = $entityManager->getConnection();
+        try {
+            $settings->set('application.name', 'Old');
+            $settings->set('feature.enabled', false);
+            $settings->set('brevo.api_key', 'secret-value');
+            $settings->flush();
+            self::assertSame('Old', $settings->get('application.name'));
+            $db->update('symsvel_settings', ['value' => 'New'], ['setting_key' => 'application.name']);
+            self::assertSame(['application.name' => 'New', 'brevo.api_key' => 'secret-value', 'feature.enabled' => '0'],
+                $settings->currentValues(['feature.enabled', 'application.name', 'brevo.api_key']));
+            self::assertSame(['mails.transport' => null], $settings->currentValues(['mails.transport']));
+            try {
+                $settings->currentValues(['application.name'], true);
+                self::fail('Lock must require the caller transaction.');
+            } catch (\LogicException) {
+                self::assertFalse($db->isTransactionActive());
+            }
+            $db->beginTransaction();
+            self::assertSame(['application.name' => 'New'], $settings->currentValues(['application.name'], true));
+            try {
+                $settings->currentValues(['mails.transport'], true);
+                self::fail('An unsynchronized setting must not be used as a locked policy.');
+            } catch (\DomainException) {
+                self::assertTrue($db->isTransactionActive());
+            }
+            $db->rollBack();
+        } finally {
+            if ($db->isTransactionActive()) $db->rollBack();
+            $db->close();
+        }
+    }
+
     public function testChoiceAcceptsOnlyDeclaredValuesAndPreservesStoredValueOnError(): void
     {
         [$entityManager, $settings] = $this->services();
@@ -218,4 +253,48 @@ final class SettingManagerPersistenceTest extends TestCase
         }
     }
 
+
+    public function testSnapshotRejectsMissingRowsAndNeverRevivesPreviousRevision(): void
+    {
+        [$em, $settings] = $this->services();
+        $db = $em->getConnection();
+        try {
+            $settings->set('feature.enabled', true);
+            $settings->set('brevo.api_key', 'token-123');
+            $settings->flush();
+            $keys = ['feature.enabled', 'brevo.api_key'];
+            $initial = $settings->currentSnapshot($keys);
+            self::assertSame(['brevo.api_key' => 'token-123', 'feature.enabled' => '1'], $initial['values']);
+            self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/D', $initial['revision']);
+            self::assertSame($initial, $settings->currentSnapshot(array_reverse($keys)));
+            $settings->set('feature.enabled', false);
+            // Unflushed state is not a committed snapshot.
+            self::assertSame($initial, $settings->currentSnapshot($keys));
+            $settings->flush();
+            $disabled = $settings->currentSnapshot($keys);
+            self::assertNotSame($initial['revision'], $disabled['revision']);
+            $settings->set('feature.enabled', true);
+            $settings->flush();
+            $restored = $settings->currentSnapshot($keys);
+            self::assertSame($initial['values'], $restored['values']);
+            self::assertNotSame($initial['revision'], $restored['revision']);
+            $settings->set('feature.enabled', true);
+            $settings->flush();
+            self::assertSame($restored, $settings->currentSnapshot($keys));
+            $db->transactional(function () use ($settings, $keys, $restored): void {
+                self::assertSame($restored, $settings->currentSnapshot($keys, true));
+            });
+            // A legacy row with no marker remains readable and changes on its next mutation.
+            $db->update('symsvel_settings', ['value_revision' => null], ['setting_key' => 'feature.enabled']);
+            $em->clear();
+            $legacy = $settings->currentSnapshot($keys);
+            $settings->set('feature.enabled', false);
+            $settings->flush();
+            self::assertNotSame($legacy['revision'], $settings->currentSnapshot($keys)['revision']);
+            $this->expectException(\DomainException::class);
+            $settings->currentSnapshot(['mails.transport']);
+        } finally {
+            $db->close();
+        }
+    }
 }

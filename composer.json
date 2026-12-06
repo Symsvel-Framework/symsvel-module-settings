@@ -37,7 +37,8 @@
         },
         "branch-alias": {
             "dev-main": "1.0.x-dev",
-            "dev-dev": "1.0.x-dev"
+            "dev-dev": "1.0.x-dev",
+            "dev-feat/persisted-setting-revisions": "1.0.x-dev"
         }
     },
     "repositories": [

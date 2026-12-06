@@ -144,3 +144,63 @@ Les libellés français sont la valeur de repli lorsque la langue d'interface n'
 ## Branding et sécurité
 
 Les écrans du module lisent le nom public via `getProjectBrand()` du BO et affichent `$brandName`. Le layout effectue la requête ; le module ne crée ni état ni requête indépendante. L'intégration est vérifiée par la QA ; le CT doit vérifier les titres avec un nom de projet personnalisé. La QA PHP exécute également `composer audit --locked` après installation, sans exclusion d'avis.
+
+## Valeurs par défaut et valeurs imposées par un module (27/11/2026)
+
+La définition peut déclarer deux métadonnées optionnelles, sans modifier les contrats existants :
+
+~~~php
+new SettingDefinition('mode', 'Mode', type: 'choice', required: true,
+    choices: ['keep' => 'Conserver', 'delete' => 'Supprimer'], defaultValue: 'keep');
+new SettingDefinition('mode', 'Mode', type: 'choice', required: true,
+    choices: ['keep' => 'Conserver'], editable: false, forcedValue: 'keep');
+~~~
+
+La première déclaration initialise une valeur absente ou NULL et ne remplace jamais un choix existant. La seconde impose la valeur du module : get() retourne la valeur imposée même avant synchronisation, set() refuse une autre valeur, le BO la présente en lecture seule et l'API refuse toute écriture BO. La synchronisation transactionnelle persiste cette valeur à chaque cycle, y compris si les métadonnées n'ont pas changé. Quand la définition redevient éditable, la valeur persistée est conservée. Les valeurs sont validées au regard du type et des choix ; defaultValue exige required=true, forcedValue exige editable=false, aucune de ces options n'est admise sur un secret. Les autres paramètres gardent leur comportement. L'inventaire ne contient que les indicateurs has_default/forced et jamais les valeurs. Ne pas mettre d'informations sensibles dans une définition de module. Voir ADR 0002 pour les limites du cycle de vie. Le consommateur reste responsable de déterminer ses contraintes et de sécuriser les actions métier, notamment au moment de l'exécution. Tests et CT XT requis.
+
+### Lecture persistante transactionnelle
+
+`SettingManager::currentValues($keys, $lock = false)` lit un ensemble de clés déclarées directement via DBAL, sans l'identity map ORM ni les écritures non flushées. Valeurs imposées, défauts et déchiffrement suivent les définitions habituelles. Avec `lock=true`, le consommateur doit déjà posséder une transaction sur la connexion partagée ; toutes les lignes doivent être synchronisées, puis sont verrouillées (SQLite : écriture neutre avant lecture, autres SGBD : FOR UPDATE). Aucune transaction ni écriture de valeur implicite. Utile pour réévaluer une politique avant une mutation irréversible ; aucun métier GDPR dans Settings. Test SQLite de lecture fraîche et refus des contextes non synchronisés.
+
+## Panneaux BO facultatifs (29/11/2026)
+
+Un module peut exporter `settingsPanel` depuis son `bo/src/lib/modules/<module>/navigation.ts` : `{ id, title(locale), probe, component }`. Le composant accepte la prop facultative `embedded: boolean`; le probe GET `/apibo/...` doit être protégé par les ACL du module. Settings découvre ces exports via un glob eager des modules installés, vérifie le probe, puis rend le composant dans un accordéon natif fermé initialement. Aucun import statique vers un module optionnel, aucune migration ni modification de l'API Settings. Les opérations restent sous la responsabilité du module et de ses ACL serveur ; les panneaux refusés ne sont pas rendus. L'ouverture de Settings nécessite son droit habituel. Actualiser conserve l'état des accordéons autorisés. Les composants doivent supporter le montage en contexte BO et ne pas définir le titre de page en mode embedded.
+
+## English interface fallback (2026-11-29)
+
+Native French and English copy follows the requested normalized language, with English for unsupported locales. Module-owned dictionary keys and generated project overrides keep their existing priority. No account preference, API error code, permission or database value changes. Local CT is required.
+
+### Snapshot de configuration révocable
+
+`SettingManager::currentSnapshot(['module.enabled', 'module.secret'], true)` renvoie `values` et `revision` (opaque, 64 hex) dans la transaction existante du consommateur. Une ligne non synchronisée est refusée. Utiliser les valeurs ET la révision dans les empreintes de preuves temporaires : un retour A → B → A ne rétablit pas l'ancienne révision. Le contrat currentValues ne change pas. Ne jamais journaliser les valeurs secrètes, ni les modifier par SQL direct. Voir ADR 0002.
+
+### CI isolée de la révision persistante
+
+La branche `feat/persisted-setting-revisions` déclare temporairement son alias Composer `1.0.x-dev` pour satisfaire les dépendances transitives `^1.0` (Auth, Mails). La CI GoogleLogin conserve son alias racine `as dev-dev` pour Users. Les deux alias désignent la même branche, sans remplacement de package ni modification des contraintes des consommateurs. Retirer cet alias de branche de travail lors de l'intégration dans dev, ainsi que les alias racine de CI. La résolution complète est validée par la CI GoogleLogin.
+
+## Internationalisation native des métadonnées Settings
+
+Les clés de présentation dérivent de la clé canonique `module.parametre` (ADR 0001), sans changer le registre, le schéma de l'inventaire (ADR 0002) ni le contrat API. Le module propriétaire déclare dans ses dictionnaires BO FR/EN JSON-compatibles : `settingMetadata.title` pour le titre de son accordéon, `settingMetadata.parameters.<parametre>.label`, `.description` et `.choices.<valeur>` pour les métadonnées du paramètre. Le préfixe public est `bo.<module>.`. Les groupes techniques et les valeurs des choix restent inchangés ; le BO affiche les accordéons par propriétaire. Le résolveur natif applique langue courante, surcharges projet et fallback EN. Si une ancienne définition n'a pas encore de traduction, la chaîne API est conservée pour compatibilité. Chaque module natif doit fournir les deux dictionnaires et convertir ses anciennes chaînes de repli en anglais. La description absente reste absente. La projection Svelte est réactive et ne modifie ni les brouillons, ni les valeurs persistées, ni les secrets. Les alertes Settings réutilisent les mêmes clés de libellé et le message natif `bo.settings.requiredSetting`. La CI assemble un dictionnaire de fixture distinct des sources publiées ; les modules consommateurs doivent encore être qualifiés avec leurs vrais dictionnaires.
+
+### Native setting metadata (EN)
+
+The BO resolves module-owned `settingMetadata.title` and `settingMetadata.parameters.<parameter>.{label,description,choices.<value>}` through the existing generated translation resolver. Keys derive from canonical ownership, not display text. Project overrides and English fallback retain their native priority. Legacy API strings are retained only when no dictionary entry exists; framework-owned modules must supply FR/EN and use English legacy fallback. The API, inventory, technical groups, choice values, secrets and drafts are unchanged. Required-setting alerts use the same label resolver and native message template. The fixture qualifies the contract; actual module dictionaries and local CT remain required.
+
+### Qualification BO / BO qualification
+
+Le test des alertes vérifie également l'endpoint de lecture `/apibo/settings`, sans argument inutilisé. Le sélecteur `h2` obsolète est retiré ; aucun changement visuel ou fonctionnel. La QA complète reste obligatoire.
+
+The alert test also checks the read endpoint; the obsolete `h2` selector is removed. No visual or functional behavior changes. Full QA remains required.
+
+### Enregistrement natif de la maintenance / Native maintenance registration
+
+FR : `SettingsBundle` enregistre explicitement `NativeSettingsProvider` avec le tag `symsvel.settings.definition_provider`, sans autoconfiguration supplémentaire du fournisseur. Le compiler pass conserve la validation du propriétaire `settings` à partir de l'inventaire réel ; aucune exception à la qualification des clés. Le test de régression compile les définitions du bundle et résout le registre réel avec son itérateur tagué. La déclaration d'un fournisseur dans un registre construit à la main ne suffisait pas à vérifier son enregistrement Symfony. Le test HTTP conjoint reste bloquant.
+
+EN: `SettingsBundle` explicitly registers `NativeSettingsProvider` with the `symsvel.settings.definition_provider` tag, without additional provider autoconfiguration. The compiler pass still validates the `settings` owner against the real inventory; no key qualification exception. The regression test compiles bundle definitions and resolves the actual registry through its tagged iterator. A manually constructed registry did not prove Symfony registration. Joint HTTP qualification remains a blocking check.
+
+
+## Bloc Maintenance / Maintenance block (04/12/2026)
+
+FR : `settings.maintenance` conserve sa clé, son stockage, sa valeur et ses ACL. Sa métadonnée de groupe devient `maintenance`. Le BO l'affiche dans un accordéon autonome Maintenance, distinct des paramètres généraux ; les autres paramètres restent regroupés par propriétaire. En maintenance fonctionnelle, la liste authentifiée `GET /apibo/settings` projette exclusivement cette clé d'après l'état de requête établi par le subscriber, sans lire les autres valeurs. Le seul PUT autorisé reste celui du commutateur. Le BO masque aussi les panneaux facultatifs, ouvre le bloc de récupération et recharge la liste et les sondes de navigation après bascule ; une sonde de santé fraîche confirme la sortie. Les autres paramètres redeviennent disponibles selon les ACL. Pas de migration ni de modification de la maintenance technique. Tests SQLite, regroupement/traductions et navigateur assemblé ; CT local requis.
+
+EN: `settings.maintenance` keeps its key, storage, value and ACLs. Its group metadata becomes `maintenance`. BO displays a dedicated Maintenance accordion, separate from general settings; other settings remain grouped by owner. During functional maintenance, authenticated `GET /apibo/settings` projects only that key using the subscriber's request state, without reading unrelated values. Only the switch PUT remains permitted. BO also hides optional panels, opens the recovery block and refreshes the list and navigation probes after toggling; a fresh health probe confirms recovery. Other settings return according to ACLs. No migration or technical maintenance change. SQLite, grouping/translation and assembled browser tests; local CT required.

@@ -21,5 +21,16 @@ export default {
   "session": "Session expirée. Reconnectez-vous.",
   "failure": "Impossible de charger ou enregistrer.",
   "verifying": "Vérification de la session…",
-  "readOnly": "Défini à l’installation · Lecture seule"
+  "readOnly": "Défini à l’installation · Lecture seule",
+  "requiredSetting": "Configuration requise : {label}",
+  "settingMetadata": {
+    "title": "Paramètres généraux",
+    "maintenanceTitle": "Maintenance",
+    "parameters": {
+      "maintenance": {
+        "label": "Mode maintenance",
+        "description": "Restreindre temporairement l’accès aux applications sans modifier la maintenance technique de livraison."
+      }
+    }
+  }
 } as const;

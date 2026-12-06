@@ -26,8 +26,90 @@ final class SettingManager
         if ($definition === null) {
             throw new \InvalidArgumentException(sprintf('Unknown setting "%s".', $key));
         }
+        if ($definition->forcedValue !== null) {
+            return $definition->forcedValue;
+        }
         $value = ($this->pending[$key] ?? $this->repository->findOneBy(['key' => $key]))?->getValue();
-        return $value !== null && $definition->secret ? $this->cipher->decrypt($value) : $value;
+        return $value !== null && $definition->secret ? $this->cipher->decrypt($value) : ($value ?? $definition->defaultValue);
+    }
+
+    /**
+     * Read persisted values directly, without ORM identity-map or pending writes.
+     * The optional lock is for a caller's existing transaction: synchronized
+     * rows are mandatory so the same rows can fence concurrent BO updates.
+     *
+     * @param list<string> $keys
+     * @return array<string, ?string>
+     */
+    public function currentValues(array $keys, bool $lock = false): array
+    {
+        return $this->readCurrent($keys, $lock, false)['values'];
+    }
+
+    /**
+     * Atomic persisted snapshot for revocable security decisions. The revision
+     * changes on a committed value mutation, even when an old value is restored.
+     * Every requested row must exist. No secret or setting value in the revision.
+     *
+     * @param list<string> $keys
+     * @return array{values: array<string, ?string>, revision: string}
+     */
+    public function currentSnapshot(array $keys, bool $lock = false): array
+    {
+        return $this->readCurrent($keys, $lock, true);
+    }
+
+    /** @return array{values: array<string, ?string>, revision: string} */
+    private function readCurrent(array $keys, bool $lock, bool $withRevision): array
+    {
+        $definitions = [];
+        foreach ($keys as $key) {
+            if (!is_string($key) || ($definition = $this->registry->get($key)) === null) {
+                throw new \InvalidArgumentException('Unknown setting in current-values request.');
+            }
+            $definitions[$key] = $definition;
+        }
+        if ($definitions === []) {
+            return ['values' => [], 'revision' => hash('sha256', '[]')];
+        }
+        ksort($definitions, SORT_STRING);
+        $keys = array_keys($definitions);
+        $db = $this->entityManager->getConnection();
+        if ($lock && !$db->isTransactionActive()) {
+            throw new \LogicException('Locking current settings requires an existing transaction.');
+        }
+        $types = [\Doctrine\DBAL\ArrayParameterType::STRING];
+        $sql = 'SELECT setting_key, '.$db->quoteIdentifier('value').' AS stored_value'
+            .($withRevision ? ', id, value_revision' : '').' FROM symsvel_settings WHERE setting_key IN (?) ORDER BY setting_key';
+        if ($lock) {
+            if ($db->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\SQLitePlatform) {
+                $db->executeStatement('UPDATE symsvel_settings SET setting_key = setting_key WHERE setting_key IN (?)', [$keys], $types);
+            } else {
+                $sql .= ' FOR UPDATE';
+            }
+        }
+        $rows = [];
+        foreach ($db->fetchAllAssociative($sql, [$keys], $types) as $row) {
+            $rows[$row['setting_key']] = $row;
+        }
+        $values = [];
+        $revisions = [];
+        foreach ($definitions as $key => $definition) {
+            if (($lock || $withRevision) && !array_key_exists($key, $rows)) {
+                throw new \DomainException('Setting is not synchronized: '.$key);
+            }
+            $row = $rows[$key] ?? [];
+            $value = $definition->forcedValue ?? $row['stored_value'] ?? $definition->defaultValue;
+            $values[$key] = $value !== null && $definition->secret ? $this->cipher->decrypt($value) : $value;
+            if ($withRevision) {
+                $revision = $row['value_revision'];
+                if ($revision !== null && (!is_string($revision) || !preg_match('/^[a-f0-9]{32}$/D', $revision))) {
+                    throw new \DomainException('Invalid persisted setting revision: '.$key);
+                }
+                $revisions[$key] = [(string) $row['id'], $revision];
+            }
+        }
+        return ['values' => $values, 'revision' => hash('sha256', json_encode($revisions, JSON_THROW_ON_ERROR))];
     }
 
     public function set(string $key, mixed $value): void
@@ -37,6 +119,9 @@ final class SettingManager
             throw new \InvalidArgumentException(sprintf('Unknown setting "%s".', $key));
         }
         $normalized = $this->normalize($definition, $value);
+        if ($definition->forcedValue !== null && $normalized !== $definition->forcedValue) {
+            throw new \InvalidArgumentException('Setting value is enforced by its module.');
+        }
         $setting = $this->pending[$key] ?? $this->repository->findOneBy(['key' => $key]);
         if ($setting === null) {
             $setting = new Setting($key);
@@ -53,7 +138,7 @@ final class SettingManager
         return array_values(array_filter(
             $this->registry->all(),
             static fn (SettingDefinition $definition): bool => $definition->required
-                && trim((string) (($stored[$definition->key] ?? null)?->getValue() ?? '')) === '',
+                && trim((string) ($definition->forcedValue ?? ($stored[$definition->key] ?? null)?->getValue() ?? $definition->defaultValue ?? '')) === '',
         ));
     }
 

@@ -21,5 +21,16 @@ export default {
   "session": "Session expired. Please sign in.",
   "failure": "Cannot load or save settings.",
   "verifying": "Checking session…",
-  "readOnly": "Set during installation · Read-only"
+  "readOnly": "Set during installation · Read-only",
+  "requiredSetting": "Required setting: {label}",
+  "settingMetadata": {
+    "title": "General settings",
+    "maintenanceTitle": "Maintenance",
+    "parameters": {
+      "maintenance": {
+        "label": "Maintenance mode",
+        "description": "Temporarily restrict application access without changing technical deployment maintenance."
+      }
+    }
+  }
 } as const;

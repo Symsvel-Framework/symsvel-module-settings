@@ -61,7 +61,7 @@ Les libellés de champs texte conservent leur association HTML `for/id` ; pour l
 
 Le groupe de paramètres ouvert est désormais piloté par `bind:open` sur
 chaque `details` natif, avec un état mémorisé par identifiant de module.
-Le premier groupe est ouvert uniquement lors du chargement initial ; une
+Tous les groupes sont fermés au chargement initial ; une
 sauvegarde de valeur ne réinitialise plus le groupe choisi. La propriété HTML
 `name` conserve l'exclusivité native entre accordéons. Une actualisation
 explicite conserve le groupe sélectionné s'il existe encore.
@@ -94,3 +94,38 @@ Enregistrer un paramètre est une validation (vert). Les boutons Actualiser et l
 Les couleurs et l'état désactivé proviennent des variantes natives du BO hôte,
 voir `symsvel-bo/docs/dev/bo-components.md`, sans CSS de module additionnel.
 CI et CT visuel clair/sombre requis.
+
+## Valeurs par défaut et paramètres imposés (27/11/2026)
+
+Un module peut proposer un paramètre obligatoire déjà renseigné par défaut, modifiable si aucune contrainte ne s'applique. Un paramètre imposé par le module apparaît en lecture seule avec sa valeur effective ; une requête directe de modification est également refusée. Lors de la synchronisation d'installation, mise à jour ou retrait, la valeur imposée est enregistrée. Après retrait de la contrainte, l'ancien choix antérieur à son activation n'est pas restauré automatiquement. Le responsable peut alors choisir une autre valeur si le module l'autorise. Aucun changement pour les paramètres existants sans ces métadonnées. La validation sur XT avec un module consommateur reste requise.
+
+## Panneaux de configuration complémentaires (29/11/2026)
+
+Les modules installés peuvent fournir un panneau facultatif dans Paramètres. Le catalogue des traceurs apparaît dans un accordéon Traceurs uniquement si Tracking est installé et que son endpoint de lecture est autorisé. Les droits de modification restent propres au module. Les accordéons sont tous fermés à l'arrivée sur la page ; Actualiser conserve l'état choisi. Aucun changement des valeurs stockées.
+
+Les changements enregistrés dans les paramètres peuvent invalider les autorisations temporaires des modules d'authentification externe, même si les valeurs initiales sont rétablies ensuite. Aucun nouveau paramètre à gérer : la révision est interne à Settings.
+
+## Traduction des métadonnées
+
+Les titres d'accordéon, libellés, descriptions et choix disponibles suivent la langue de l'interface BO lorsque le module fournit les dictionnaires natifs. L'anglais sert de repli ; les anciens modules sans dictionnaire conservent leurs libellés historiques. Changer de langue ne modifie aucun paramètre ni brouillon. Les identifiants techniques restent inchangés. Les alertes de configuration obligatoire utilisent les mêmes libellés.
+
+**EN:** Settings accordion titles, labels, descriptions, available choices and required-setting alerts use the current BO language and English fallback when module dictionaries are installed. Older modules without dictionaries retain their original labels. Switching language does not change settings or drafts.
+
+## Maintenance fonctionnelle / Functional maintenance (ADR 0013)
+
+FR : dans Paramètres > Paramètres généraux, le booléen `settings.maintenance` est désactivé par défaut. Les droits `settings:list` et `settings:update` existants gouvernent sa lecture et sa modification. Il est stocké exclusivement en base et la synchronisation conserve le choix de l'administrateur. La CD ne doit jamais modifier ce réglage. Ce lot préparatoire fournit le paramètre et la lecture persistante, mais ne bloque pas encore les interfaces : ne pas considérer la maintenance fonctionnelle comme opérationnelle avant le raccordement API/BO/App/Front et les CT.
+
+EN: Settings > General settings exposes the boolean `settings.maintenance`, disabled by default. Existing `settings:list` and `settings:update` permissions govern reads and edits. It is stored exclusively in the database; synchronization preserves the administrator's choice. CD must never change it. This preparatory lot provides the setting and persisted read, not application blocking yet. Functional maintenance requires the API/BO/App/Front integration and CTs before use.
+
+### Protection HTTP / HTTP protection (lot en cours / work in progress)
+
+FR : lorsque la maintenance fonctionnelle est active, les requêtes des trois familles API sont refusées avant leur contrôleur (503, code maintenance). Seules les routes exactes de connexion/renouvellement/2FA/déconnexion BO, d'identité BO, de lecture Settings et de modification du seul booléen maintenance restent disponibles avec leurs contrôles Auth/ACL habituels ; la sonde GET /api/health reste accessible pour le futur sondage. Les autres écritures BO sont bloquées. Le contrat global des réponses normales et les pages Svelte restent à raccorder. Une panne de lecture du réglage n'est pas assimilée à une maintenance confirmée.
+
+EN: active functional maintenance rejects all three API families before their controller (503, maintenance code). Only exact BO login/refresh/2FA/logout, identity, Settings read and the maintenance toggle routes remain available under existing Auth/ACL checks; GET /api/health remains reachable for future polling. Other BO writes are blocked. The normal response contract and Svelte pages still need integration. A setting read failure is not reported as confirmed maintenance.
+
+
+## Bloc Maintenance / Maintenance block (04/12/2026)
+
+FR : `settings.maintenance` conserve sa clé, son stockage, sa valeur et ses ACL. Sa métadonnée de groupe devient `maintenance`. Le BO l'affiche dans un accordéon autonome Maintenance, distinct des paramètres généraux ; les autres paramètres restent regroupés par propriétaire. En maintenance fonctionnelle, la liste authentifiée `GET /apibo/settings` projette exclusivement cette clé d'après l'état de requête établi par le subscriber, sans lire les autres valeurs. Le seul PUT autorisé reste celui du commutateur. Le BO masque aussi les panneaux facultatifs, ouvre le bloc de récupération et recharge la liste et les sondes de navigation après bascule ; une sonde de santé fraîche confirme la sortie. Les autres paramètres redeviennent disponibles selon les ACL. Pas de migration ni de modification de la maintenance technique. Tests SQLite, regroupement/traductions et navigateur assemblé ; CT local requis.
+
+EN: `settings.maintenance` keeps its key, storage, value and ACLs. Its group metadata becomes `maintenance`. BO displays a dedicated Maintenance accordion, separate from general settings; other settings remain grouped by owner. During functional maintenance, authenticated `GET /apibo/settings` projects only that key using the subscriber's request state, without reading unrelated values. Only the switch PUT remains permitted. BO also hides optional panels, opens the recovery block and refreshes the list and navigation probes after toggling; a fresh health probe confirms recovery. Other settings return according to ACLs. No migration or technical maintenance change. SQLite, grouping/translation and assembled browser tests; local CT required.

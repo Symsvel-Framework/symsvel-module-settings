@@ -43,7 +43,7 @@ const texts = {
 };
 export type SettingsCopy = (typeof texts)['fr'];
 export function settingsCopy(language: string | null): SettingsCopy {
-  const base = language?.toLowerCase().split('-')[0] === 'en' ? texts.en : texts.fr;
+  const base = language?.trim().toLowerCase().replace(/_/g, '-').split('-')[0] === 'fr' ? texts.fr : texts.en;
   return Object.fromEntries(Object.entries(base).map(([key, value]) => [
     key, generatedTranslation(language, 'bo.settings.' + key) ?? value
   ])) as SettingsCopy;
@@ -66,14 +66,51 @@ export function groupSettings(data: BoSetting[]): Record<string, BoSetting[]> {
 }
 
 
-/** Use the qualified setting owner, not its arbitrary presentation subgroup. */
+export const MAINTENANCE_KEY = 'settings.maintenance';
+export const MAINTENANCE_GROUP = 'settings:maintenance';
+
+/** Group by owner, except the native maintenance recovery block. */
 export function settingsByModule(data: BoSetting[]): Record<string, BoSetting[]> {
   return [...data]
     .sort((a, b) => a.key.split('.')[0].localeCompare(b.key.split('.')[0]) ||
       a.group.localeCompare(b.group) || a.label.localeCompare(b.label))
     .reduce<Record<string, BoSetting[]>>((modules, item) => {
-      const owner = item.key.split('.')[0];
+      const owner = item.key === MAINTENANCE_KEY ? MAINTENANCE_GROUP : item.key.split('.')[0];
       (modules[owner] ??= []).push(item);
       return modules;
     }, {});
+}
+
+// Metadata stays module-owned. Derive presentation keys from the canonical
+// owner and parameter, never from translated labels or editable values.
+function metadataPrefix(key: string): string | null {
+  const match = /^([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.([a-zA-Z][a-zA-Z0-9_]*)$/.exec(key);
+  return match ? 'bo.' + match[1] + '.settingMetadata.parameters.' + match[2] : null;
+}
+
+export function settingLabel(item: Pick<BoSetting, 'key' | 'label'>, language: string | null): string {
+  const prefix = metadataPrefix(item.key);
+  return (prefix && generatedTranslation(language, prefix + '.label')) || item.label;
+}
+
+export function settingsModuleTitle(owner: string, language: string | null): string {
+  if (owner === MAINTENANCE_GROUP) {
+    return generatedTranslation(language, 'bo.settings.settingMetadata.maintenanceTitle') ??
+      generatedTranslation('en', 'bo.settings.settingMetadata.maintenanceTitle') ?? owner;
+  }
+  return generatedTranslation(language, 'bo.' + owner + '.settingMetadata.title') ?? owner;
+}
+
+/** Pure display projection: keep canonical keys, group IDs and choice values. */
+export function localizeSetting(item: BoSetting, language: string | null): BoSetting {
+  const prefix = metadataPrefix(item.key);
+  if (!prefix) return item;
+  return {
+    ...item,
+    label: settingLabel(item, language),
+    description: item.description === null ? null : generatedTranslation(language, prefix + '.description') ?? item.description,
+    ...(item.choices ? { choices: Object.fromEntries(Object.entries(item.choices).map(([value, label]) => [
+      value, generatedTranslation(language, prefix + '.choices.' + value) ?? label
+    ])) } : {})
+  };
 }
