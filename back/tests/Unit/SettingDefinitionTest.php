@@ -75,7 +75,7 @@ final class SettingDefinitionTest extends TestCase
             ['editable'=>false,'required'=>true,'blocking'=>true],
         ] as $options) {
             try {
-                new SettingDefinition('policy','Policy',moduleManaged:true,...$options);
+                new SettingDefinition('policy','Policy', ...$options, moduleManaged: true);
                 self::fail('Incompatible management metadata was accepted.');
             } catch (\InvalidArgumentException $error) {
                 self::assertSame('Module-managed settings cannot be generic editable, public or blocking.', $error->getMessage());
