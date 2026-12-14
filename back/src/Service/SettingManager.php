@@ -112,6 +112,44 @@ final class SettingManager
         return ['values' => $values, 'revision' => hash('sha256', json_encode($revisions, JSON_THROW_ON_ERROR))];
     }
 
+    /**
+     * Replace one synchronized module-managed parameter using its persisted revision.
+     * The owner authorizes and validates the domain value before calling.
+     * Independent operation: never use with staged SettingManager writes.
+     *
+     * @return array{values: array<string, ?string>, revision: string}
+     */
+    public function replaceModuleManaged(string $key, mixed $value, string $expectedRevision): array
+    {
+        $definition = $this->registry->get($key);
+        if ($definition === null || !$definition->moduleManaged || $definition->forcedValue !== null
+            || !preg_match('/\A[a-f0-9]{64}\z/D', $expectedRevision)) {
+            throw new \InvalidArgumentException('Invalid module-managed setting replacement.');
+        }
+        $normalized = $this->normalize($definition, $value);
+        $db = $this->entityManager->getConnection();
+        if ($db->isTransactionActive() || !$db->isAutoCommit() || $this->pending !== []) {
+            throw new \LogicException('Module-managed settings require an independent write.');
+        }
+        return $db->transactional(function () use ($key, $normalized, $definition, $expectedRevision, $db): array {
+            $snapshot = $this->currentSnapshot([$key], true);
+            if (!hash_equals($snapshot['revision'], $expectedRevision)) {
+                throw new \DomainException('settings.module_managed.conflict');
+            }
+            // Refresh even a previously managed entity after acquiring the
+            // persisted lock. Do not rely on an earlier ORM identity-map value.
+            $setting = $this->repository->findOneBy(['key' => $key]);
+            if ($setting === null) {
+                throw new \DomainException('settings.module_managed.conflict');
+            }
+            $this->entityManager->refresh($setting);
+            $stored = $normalized !== null && $definition->secret ? $this->cipher->encrypt($normalized) : $normalized;
+            $setting->setValue($stored);
+            $this->entityManager->flush();
+            return $this->currentSnapshot([$key]);
+        });
+    }
+
     public function set(string $key, mixed $value): void
     {
         $definition = $this->registry->get($key);

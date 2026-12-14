@@ -48,6 +48,7 @@ final class SettingManagerPersistenceTest extends TestCase
                 yield new SettingDefinition('application.name', 'Name', required: true, blocking: true);
                 yield new SettingDefinition('brevo.api_key', 'API key', required: true, secret: true);
                 yield new SettingDefinition('feature.enabled', 'Enabled', type: 'boolean');
+                yield new SettingDefinition('example.policy','Policy',required:true,editable:false,defaultValue:'default',moduleManaged:true);
                 yield new SettingDefinition('mails.transport', 'Transport', type: 'choice',
                     choices: ['mailpit' => 'Mailpit', 'smtp4dev' => 'smtp4dev']);
             }
@@ -116,6 +117,45 @@ final class SettingManagerPersistenceTest extends TestCase
             $db->rollBack();
         } finally {
             if ($db->isTransactionActive()) $db->rollBack();
+            $db->close();
+        }
+    }
+
+    public function testModuleManagedReplacementUsesFreshLockedValueAndRejectsStaleRevision(): void
+    {
+        [$em,$settings] = $this->services();
+        $key = 'example.policy';
+        $db = $em->getConnection();
+        try {
+            $settings->set($key,'original');
+            $settings->flush();
+            self::assertSame('original',$settings->get($key));
+            $initial = $settings->currentSnapshot([$key]);
+            // Emulate another committed writer while the old entity is managed.
+            $db->executeStatement('UPDATE symsvel_settings SET '.$db->quoteIdentifier('value').' = ?, value_revision = ? WHERE setting_key = ?',
+                ['other',bin2hex(random_bytes(16)),$key]);
+            $other = $settings->currentSnapshot([$key]);
+            self::assertNotSame($initial['revision'],$other['revision']);
+            try {
+                $settings->replaceModuleManaged($key,'stale',$initial['revision']);
+                self::fail('Stale replacement must fail.');
+            } catch (\DomainException $error) {
+                self::assertSame('settings.module_managed.conflict',$error->getMessage());
+            }
+            // Returning to the stale in-memory value must actually write it.
+            $result = $settings->replaceModuleManaged($key,'original',$other['revision']);
+            self::assertSame('original',$result['values'][$key]);
+            self::assertNotSame($other['revision'],$result['revision']);
+            self::assertSame($result,$settings->currentSnapshot([$key]));
+            self::assertSame($result,$settings->replaceModuleManaged($key,'original',$result['revision']));
+            try {
+                $settings->replaceModuleManaged('application.name','bypass',$result['revision']);
+                self::fail('Ordinary parameter cannot use module-owned replacement.');
+            } catch (\InvalidArgumentException) {
+                self::assertSame($result,$settings->currentSnapshot([$key]));
+            }
+            self::assertFalse($db->isTransactionActive());
+        } finally {
             $db->close();
         }
     }
