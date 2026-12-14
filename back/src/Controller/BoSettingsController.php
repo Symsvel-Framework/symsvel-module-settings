@@ -47,7 +47,7 @@ final readonly class BoSettingsController
             return self::failure($decision->status);
         }
         $definition = $this->registry->get($key);
-        if ($definition === null) {
+        if ($definition === null || $definition->moduleManaged) {
             return self::failure(404);
         }
         if (!$definition->editable) {

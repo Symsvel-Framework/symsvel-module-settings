@@ -52,6 +52,7 @@ final class BoSettingsControllerTest extends TestCase
                 yield new SettingDefinition('mails.api_key', 'API key', group: 'mail', secret: true);
                 yield new SettingDefinition('example.locked', 'Locked', type: 'boolean', editable: false, forcedValue: '1');
                 yield new SettingDefinition('example.enabled', 'Enabled', type: 'boolean', required: true, defaultValue: '1');
+                yield new SettingDefinition('example.policy', 'Policy', required: true, editable: false, defaultValue: 'internal-policy', moduleManaged: true);
             }
         };
         $registry = new SettingRegistry([$provider, new NativeSettingsProvider()]);
@@ -110,6 +111,22 @@ final class BoSettingsControllerTest extends TestCase
             self::assertSame(409, $controller->update(self::jsonRequest('/apibo/settings/example.locked', ['value' => false]), 'example.locked')->getStatusCode());
             self::assertSame(400, $controller->update(self::jsonRequest('/apibo/settings/example.enabled', ['value' => null]), 'example.enabled')->getStatusCode());
             self::assertSame(200, $controller->update(self::jsonRequest('/apibo/settings/example.enabled', ['value' => false]), 'example.enabled')->getStatusCode());
+        } finally {
+            $em->getConnection()->close();
+        }
+    }
+
+    public function testGenericApiCannotReadOrModifyModuleManagedPolicyEvenForDeveloper(): void
+    {
+        [$controller, $em] = $this->fixture();
+        try {
+            $response = $controller->list(Request::create('/apibo/settings'));
+            self::assertSame(200,$response->getStatusCode());
+            self::assertStringNotContainsString('example.policy',(string)$response->getContent());
+            self::assertStringNotContainsString('internal-policy',(string)$response->getContent());
+            $request = self::jsonRequest('/apibo/settings/example.policy',['value'=>'tampered']);
+            self::assertSame(404,$controller->update($request,'example.policy')->getStatusCode());
+            self::assertSame(0,(int)$em->getConnection()->fetchOne('SELECT COUNT(*) FROM symsvel_settings'));
         } finally {
             $em->getConnection()->close();
         }
