@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace SymSvel\Module\Settings\Tests\Integration;
 
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Connection;
+use SymSvel\Module\Settings\Service\CommittedWriteIncomplete;
+use SymSvel\Module\Settings\Service\SettingWriteParticipant;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\ORMSetup;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -32,7 +35,7 @@ use SymSvel\Module\Settings\Service\SettingSecretCipher;
 final class BoSettingsControllerTest extends TestCase
 {
     /** @return array{BoSettingsController, EntityManager, FunctionalMaintenance} */
-    private function fixture(int $status = 200): array
+    private function fixture(int $status = 200,iterable $participants=[]): array
     {
         if (!extension_loaded('pdo_sqlite')) {
             self::markTestSkipped('pdo_sqlite required.');
@@ -52,12 +55,13 @@ final class BoSettingsControllerTest extends TestCase
                 yield new SettingDefinition('mails.api_key', 'API key', group: 'mail', secret: true);
                 yield new SettingDefinition('example.locked', 'Locked', type: 'boolean', editable: false, forcedValue: '1');
                 yield new SettingDefinition('example.enabled', 'Enabled', type: 'boolean', required: true, defaultValue: '1');
+                yield new SettingDefinition('example.policy', 'Policy', required: true, editable: false, defaultValue: 'internal-policy', moduleManaged: true);
             }
         };
         $registry = new SettingRegistry([$provider, new NativeSettingsProvider()]);
         $settings = new SettingManager(
             $registry, new SettingRepository($managerRegistry), $em,
-            new SettingSecretCipher('settings-test-secret-for-bo'),
+            new SettingSecretCipher('settings-test-secret-for-bo'),$participants,
         );
         $gate = new class($status) implements BoAccessGate {
             public function __construct(private int $status) {}
@@ -72,6 +76,30 @@ final class BoSettingsControllerTest extends TestCase
             }
         };
         return [new BoSettingsController($gate, $settings, $registry, new SettingPresentation()), $em, new FunctionalMaintenance($settings)];
+    }
+
+    public function testReportsCommittedWriteWithoutReplayingOrLeakingCause(): void
+    {
+        $participant=new class implements SettingWriteParticipant {
+            public int $calls=0;
+            public function supports(array $keys): bool {return in_array('example.enabled',$keys,true);}
+            public function write(Connection $connection,array $keys,callable $write): void
+            {
+                ++$this->calls;
+                $connection->transactional($write);
+                throw new CommittedWriteIncomplete(new \RuntimeException('private storage path'));
+            }
+        };
+        [$controller,$em]=$this->fixture(200,[$participant]);
+        try {
+            $response=$controller->update(self::jsonRequest('/apibo/settings/example.enabled',['value'=>false]),'example.enabled');
+            self::assertSame(503,$response->getStatusCode());
+            self::assertSame(['error'=>['code'=>CommittedWriteIncomplete::CODE]],json_decode((string)$response->getContent(),true,8,JSON_THROW_ON_ERROR));
+            self::assertTrue($response->headers->hasCacheControlDirective('no-store'));
+            $rows=array_column(json_decode((string)$controller->list(Request::create('/apibo/settings'))->getContent(),true,8,JSON_THROW_ON_ERROR)['data'],null,'key');
+            self::assertSame('0',$rows['example.enabled']['value']);
+            self::assertSame(1,$participant->calls);
+        } finally {$em->getConnection()->close();}
     }
 
     public function testUpdatesValuesAndNeverExposesSecret(): void
@@ -110,6 +138,22 @@ final class BoSettingsControllerTest extends TestCase
             self::assertSame(409, $controller->update(self::jsonRequest('/apibo/settings/example.locked', ['value' => false]), 'example.locked')->getStatusCode());
             self::assertSame(400, $controller->update(self::jsonRequest('/apibo/settings/example.enabled', ['value' => null]), 'example.enabled')->getStatusCode());
             self::assertSame(200, $controller->update(self::jsonRequest('/apibo/settings/example.enabled', ['value' => false]), 'example.enabled')->getStatusCode());
+        } finally {
+            $em->getConnection()->close();
+        }
+    }
+
+    public function testGenericApiCannotReadOrModifyModuleManagedPolicyEvenForDeveloper(): void
+    {
+        [$controller, $em] = $this->fixture();
+        try {
+            $response = $controller->list(Request::create('/apibo/settings'));
+            self::assertSame(200,$response->getStatusCode());
+            self::assertStringNotContainsString('example.policy',(string)$response->getContent());
+            self::assertStringNotContainsString('internal-policy',(string)$response->getContent());
+            $request = self::jsonRequest('/apibo/settings/example.policy',['value'=>'tampered']);
+            self::assertSame(404,$controller->update($request,'example.policy')->getStatusCode());
+            self::assertSame(0,(int)$em->getConnection()->fetchOne('SELECT COUNT(*) FROM symsvel_settings'));
         } finally {
             $em->getConnection()->close();
         }

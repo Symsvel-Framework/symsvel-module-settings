@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use SymSvel\Module\Acls\Access\BoAccessGate;
 use SymSvel\Module\Settings\Service\SettingManager;
+use SymSvel\Module\Settings\Service\CommittedWriteIncomplete;
 use SymSvel\Module\Settings\Service\NativeSettingsProvider;
 use SymSvel\Module\Settings\Http\FunctionalMaintenanceSubscriber;
 use SymSvel\Module\Settings\Service\SettingPresentation;
@@ -47,7 +48,7 @@ final readonly class BoSettingsController
             return self::failure($decision->status);
         }
         $definition = $this->registry->get($key);
-        if ($definition === null) {
+        if ($definition === null || $definition->moduleManaged) {
             return self::failure(404);
         }
         if (!$definition->editable) {
@@ -73,6 +74,8 @@ final readonly class BoSettingsController
         try {
             $this->settings->set($key, $payload['value']);
             $this->settings->flush();
+        } catch (CommittedWriteIncomplete) {
+            return self::reply(['error'=>['code'=>CommittedWriteIncomplete::CODE]],503);
         } catch (\InvalidArgumentException) {
             return self::failure(400);
         }

@@ -13,11 +13,16 @@ final class SettingManager
     /** @var array<string, Setting> New entities awaiting their first flush. */
     private array $pending = [];
 
+    /** @var array<string,true> Keys staged through set(), including existing rows. */
+    private array $stagedKeys = [];
+
     public function __construct(
         private SettingRegistry $registry,
         private SettingRepository $repository,
         private EntityManagerInterface $entityManager,
         private SettingSecretCipher $cipher,
+        /** @var iterable<SettingWriteParticipant> */
+        private iterable $writeParticipants = [],
     ) {}
 
     public function get(string $key): ?string
@@ -112,6 +117,44 @@ final class SettingManager
         return ['values' => $values, 'revision' => hash('sha256', json_encode($revisions, JSON_THROW_ON_ERROR))];
     }
 
+    /**
+     * Replace one synchronized module-managed parameter using its persisted revision.
+     * The owner authorizes and validates the domain value before calling.
+     * Independent operation: never use with staged SettingManager writes.
+     *
+     * @return array{values: array<string, ?string>, revision: string}
+     */
+    public function replaceModuleManaged(string $key, mixed $value, string $expectedRevision): array
+    {
+        $definition = $this->registry->get($key);
+        if ($definition === null || !$definition->moduleManaged || $definition->forcedValue !== null
+            || !preg_match('/\A[a-f0-9]{64}\z/D', $expectedRevision)) {
+            throw new \InvalidArgumentException('Invalid module-managed setting replacement.');
+        }
+        $normalized = $this->normalize($definition, $value);
+        $db = $this->entityManager->getConnection();
+        if ($db->isTransactionActive() || !$db->isAutoCommit() || $this->pending !== [] || $this->stagedKeys !== []) {
+            throw new \LogicException('Module-managed settings require an independent write.');
+        }
+        return $db->transactional(function () use ($key, $normalized, $definition, $expectedRevision, $db): array {
+            $snapshot = $this->currentSnapshot([$key], true);
+            if (!hash_equals($snapshot['revision'], $expectedRevision)) {
+                throw new \DomainException('settings.module_managed.conflict');
+            }
+            // Refresh even a previously managed entity after acquiring the
+            // persisted lock. Do not rely on an earlier ORM identity-map value.
+            $setting = $this->repository->findOneBy(['key' => $key]);
+            if ($setting === null) {
+                throw new \DomainException('settings.module_managed.conflict');
+            }
+            $this->entityManager->refresh($setting);
+            $stored = $normalized !== null && $definition->secret ? $this->cipher->encrypt($normalized) : $normalized;
+            $setting->setValue($stored);
+            $this->entityManager->flush();
+            return $this->currentSnapshot([$key]);
+        });
+    }
+
     public function set(string $key, mixed $value): void
     {
         $definition = $this->registry->get($key);
@@ -129,6 +172,7 @@ final class SettingManager
         }
         $setting->setValue($normalized !== null && $definition->secret ? $this->cipher->encrypt($normalized) : $normalized);
         $this->entityManager->persist($setting);
+        $this->stagedKeys[$key] = true;
     }
 
     /** @return list<SettingDefinition> */
@@ -157,8 +201,36 @@ final class SettingManager
     public function isComplete(): bool { return $this->missingBlocking() === []; }
     public function flush(): void
     {
-        $this->entityManager->flush();
-        $this->pending = [];
+        $keys = array_keys($this->stagedKeys);
+        sort($keys,SORT_STRING);
+        $participant = null;
+        try {
+            foreach ($this->writeParticipants as $candidate) {
+                if ($keys===[] || !$candidate->supports($keys)) continue;
+                if ($participant!==null) throw new \LogicException('settings.write.conflicting_participants');
+                $participant=$candidate;
+            }
+            if ($participant===null) {
+                $this->entityManager->flush();
+            } else {
+                $called=false;
+                $participant->write($this->entityManager->getConnection(),$keys,function () use (&$called): void {
+                    if ($called) throw new \LogicException('settings.write.replayed');
+                    $called=true;
+                    $this->entityManager->flush();
+                });
+                if (!$called) throw new \LogicException('settings.write.not_executed');
+            }
+        } catch (\Throwable $error) {
+            // A coordinated write may have rolled back after ORM flush, or
+            // committed before a physical failure. Never retain stale entities
+            // or silently replay the staged settings in a subsequent flush.
+            $this->entityManager->clear();
+            throw $error;
+        } finally {
+            $this->pending=[];
+            $this->stagedKeys=[];
+        }
     }
 
     private function normalize(SettingDefinition $definition, mixed $value): ?string

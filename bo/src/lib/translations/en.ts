@@ -19,6 +19,7 @@ export default {
   "invalid": "Invalid value.",
   "forbidden": "Permission denied.",
   "session": "Session expired. Please sign in.",
+  "committedWriteIncomplete": "Change saved, but an associated operation is incomplete. Check recovery before retrying.",
   "failure": "Cannot load or save settings.",
   "verifying": "Checking session…",
   "readOnly": "Set during installation · Read-only",
