@@ -40,6 +40,7 @@
 
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
+      if (cause.code === 'committed_write_incomplete') return t.committedWriteIncomplete;
       if (cause.status === 401) {
         void goto(resolve('/login'), { replaceState: true });
         return t.session;
@@ -130,6 +131,11 @@
         window.dispatchEvent(new Event('symsvel:navigation-changed'));
       }
     } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'committed_write_incomplete') {
+        await reload();
+        window.dispatchEvent(new Event('symsvel:navigation-changed'));
+        window.dispatchEvent(new Event('symsvel:alerts-changed'));
+      }
       error = explain(cause);
     } finally {
       saving = null;
