@@ -15,6 +15,8 @@ use SymSvel\Module\Settings\Repository\SettingRepository;
 use SymSvel\Module\Settings\Service\SettingDefinition;
 use SymSvel\Module\Settings\Service\SettingDefinitionProviderInterface;
 use SymSvel\Module\Settings\Service\SettingManager;
+use SymSvel\Module\Settings\Service\SettingWriteParticipant;
+use Doctrine\DBAL\Connection;
 use SymSvel\Module\Settings\Service\SettingOnboarding;
 use SymSvel\Module\Settings\Service\SettingRegistry;
 use SymSvel\Module\Settings\Service\SettingSecretCipher;
@@ -22,7 +24,7 @@ use SymSvel\Module\Settings\Service\SettingSecretCipher;
 /** Real SettingManager/Repository round-trips through Doctrine and SQLite. */
 final class SettingManagerPersistenceTest extends TestCase
 {
-    private function services(): array
+    private function services(iterable $participants=[]): array
     {
         if (!extension_loaded('pdo_sqlite')) {
             self::markTestSkipped('pdo_sqlite is required for Settings integration tests.');
@@ -59,10 +61,52 @@ final class SettingManagerPersistenceTest extends TestCase
         $cipher = new SettingSecretCipher('settings-test-secret');
         return [
             $entityManager,
-            new SettingManager($registry, $repository, $entityManager, $cipher),
+            new SettingManager($registry, $repository, $entityManager, $cipher,$participants),
             $repository,
             $cipher,
         ];
+    }
+
+    public function testRuntimeParticipantOwnsFlushAndRollbackWithoutReplayingStagedWrites(): void
+    {
+        $participant = new class implements SettingWriteParticipant {
+            public bool $fail=false;
+            public array $calls=[];
+            public function supports(array $keys): bool {return in_array('feature.enabled',$keys,true);}
+            public function write(Connection $connection,array $keys,callable $write): void
+            {
+                $this->calls[]=$keys;
+                $connection->transactional(function () use ($write): void {
+                    $write();
+                    if ($this->fail) throw new \DomainException('test.rollback');
+                });
+            }
+        };
+        [$em,$settings]=$this->services([$participant]);
+        try {
+            $settings->set('application.name','Name');
+            $settings->flush();
+            self::assertSame([],$participant->calls);
+            $settings->set('feature.enabled',false);
+            $settings->flush();
+            self::assertSame([['feature.enabled']],$participant->calls);
+            $participant->fail=true;
+            $settings->set('feature.enabled',true);
+            $settings->set('application.name','Changed');
+            try {
+                $settings->flush();
+                self::fail('Coordinated write must roll back.');
+            } catch (\DomainException $error) {
+                self::assertSame('test.rollback',$error->getMessage());
+            }
+            self::assertSame('0',$settings->get('feature.enabled'));
+            self::assertSame('Name',$settings->get('application.name'));
+            self::assertSame(['application.name','feature.enabled'],$participant->calls[1]);
+            $settings->flush();
+            self::assertCount(2,$participant->calls);
+        } finally {
+            $em->getConnection()->close();
+        }
     }
 
     public function testPersistsAndReadsSettingsAfterClearingEntityManager(): void
