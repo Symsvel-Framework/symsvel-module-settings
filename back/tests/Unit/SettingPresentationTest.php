@@ -45,6 +45,26 @@ final class SettingPresentationTest extends TestCase
         self::assertStringNotContainsString('sensitive-value', json_encode($data, JSON_THROW_ON_ERROR));
     }
 
+    public function testModuleManagedParameterIsNotReadOrProjectedEvenWhenExplicitlyRequested(): void
+    {
+        $provider = new class implements SettingDefinitionProviderInterface {
+            public function definitions(): iterable
+            {
+                yield new SettingDefinition('example.policy','Policy',editable:false,moduleManaged:true);
+                yield new SettingDefinition('example.normal','Normal');
+            }
+        };
+        $registry = new SettingRegistry([$provider]);
+        $read = static fn(string $key): string => $key === 'example.normal' ? 'visible'
+            : throw new \LogicException('Managed policy must not be read by generic presentation.');
+        $presentation = new SettingPresentation();
+        self::assertSame(['example.normal'],array_column($presentation->all($registry,$read),'key'));
+        self::assertSame([],$presentation->all($registry,$read,['example.policy']));
+        $inventory = (new \SymSvel\Module\Settings\Service\SettingInventory())->fromRegistry($registry);
+        self::assertTrue($inventory['modules']['example']['policy']['module_managed']);
+        self::assertArrayNotHasKey('module_managed',$inventory['modules']['example']['normal']);
+    }
+
     public function testEmptyRegistryProducesEmptyPayload(): void
     {
         self::assertSame([], (new SettingPresentation())->all(

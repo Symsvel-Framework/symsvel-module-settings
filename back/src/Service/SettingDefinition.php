@@ -21,6 +21,8 @@ final readonly class SettingDefinition
         public bool $editable = true,
         public ?string $defaultValue = null,
         public ?string $forcedValue = null,
+        /** Managed exclusively through the owning module's authorized contract. */
+        public bool $moduleManaged = false,
     ) {
         if ($key === '' || $key !== trim($key) || strlen($key) > 190) {
             throw new \InvalidArgumentException('Invalid setting definition key.');
@@ -39,6 +41,9 @@ final readonly class SettingDefinition
         }
         if ($blocking && !$required) {
             throw new \InvalidArgumentException('Blocking settings must be required.');
+        }
+        if ($moduleManaged && ($editable || $public || $blocking)) {
+            throw new \InvalidArgumentException('Module-managed settings cannot be generic editable, public or blocking.');
         }
         if ($secret && $public) {
             throw new \InvalidArgumentException('Secret settings cannot be public.');
@@ -92,6 +97,7 @@ final readonly class SettingDefinition
             editable: $this->editable,
             defaultValue: $this->defaultValue,
             forcedValue: $this->forcedValue,
+            moduleManaged: $this->moduleManaged,
         );
     }
 }

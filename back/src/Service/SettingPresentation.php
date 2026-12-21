@@ -18,7 +18,7 @@ final class SettingPresentation
     {
         $result = [];
         foreach ($registry->all() as $definition) {
-            if ($onlyKeys !== null && !in_array($definition->key, $onlyKeys, true)) {
+            if ($definition->moduleManaged || ($onlyKeys !== null && !in_array($definition->key, $onlyKeys, true))) {
                 continue;
             }
             $value = $read($definition->key);

@@ -54,6 +54,35 @@ final class SettingDefinitionTest extends TestCase
         self::assertFalse($qualified->editable);
     }
 
+    public function testModuleManagedMetadataSurvivesQualification(): void
+    {
+        $definition = new SettingDefinition('policy', 'Policy', required: true,
+            editable: false, defaultValue: '{}', moduleManaged: true);
+        $qualified = $definition->withKey('example.policy');
+        self::assertTrue($qualified->moduleManaged);
+        self::assertFalse($qualified->editable);
+        self::assertFalse($qualified->public);
+        self::assertFalse($qualified->blocking);
+        self::assertSame('{}', $qualified->defaultValue);
+        self::assertFalse((new SettingDefinition('ordinary','Ordinary'))->moduleManaged);
+    }
+
+    public function testModuleManagedCannotBeGenericEditablePublicOrBlocking(): void
+    {
+        foreach ([
+            ['editable'=>true],
+            ['editable'=>false,'public'=>true],
+            ['editable'=>false,'required'=>true,'blocking'=>true],
+        ] as $options) {
+            try {
+                new SettingDefinition('policy','Policy', ...$options, moduleManaged: true);
+                self::fail('Incompatible management metadata was accepted.');
+            } catch (\InvalidArgumentException $error) {
+                self::assertSame('Module-managed settings cannot be generic editable, public or blocking.', $error->getMessage());
+            }
+        }
+    }
+
     public function testInvalidDefaultRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
