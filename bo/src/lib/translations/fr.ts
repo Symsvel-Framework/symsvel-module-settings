@@ -19,6 +19,7 @@ export default {
   "invalid": "Valeur invalide.",
   "forbidden": "Action interdite par les ACL.",
   "session": "Session expirée. Reconnectez-vous.",
+  "committedWriteIncomplete": "Modification enregistrée, mais une opération associée reste inachevée. Vérifiez la récupération avant de recommencer.",
   "failure": "Impossible de charger ou enregistrer.",
   "verifying": "Vérification de la session…",
   "readOnly": "Défini à l’installation · Lecture seule",

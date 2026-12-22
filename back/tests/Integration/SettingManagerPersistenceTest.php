@@ -15,6 +15,8 @@ use SymSvel\Module\Settings\Repository\SettingRepository;
 use SymSvel\Module\Settings\Service\SettingDefinition;
 use SymSvel\Module\Settings\Service\SettingDefinitionProviderInterface;
 use SymSvel\Module\Settings\Service\SettingManager;
+use SymSvel\Module\Settings\Service\SettingWriteParticipant;
+use Doctrine\DBAL\Connection;
 use SymSvel\Module\Settings\Service\SettingOnboarding;
 use SymSvel\Module\Settings\Service\SettingRegistry;
 use SymSvel\Module\Settings\Service\SettingSecretCipher;
@@ -22,7 +24,7 @@ use SymSvel\Module\Settings\Service\SettingSecretCipher;
 /** Real SettingManager/Repository round-trips through Doctrine and SQLite. */
 final class SettingManagerPersistenceTest extends TestCase
 {
-    private function services(): array
+    private function services(iterable $participants=[]): array
     {
         if (!extension_loaded('pdo_sqlite')) {
             self::markTestSkipped('pdo_sqlite is required for Settings integration tests.');
@@ -48,6 +50,7 @@ final class SettingManagerPersistenceTest extends TestCase
                 yield new SettingDefinition('application.name', 'Name', required: true, blocking: true);
                 yield new SettingDefinition('brevo.api_key', 'API key', required: true, secret: true);
                 yield new SettingDefinition('feature.enabled', 'Enabled', type: 'boolean');
+                yield new SettingDefinition('example.policy','Policy',required:true,editable:false,defaultValue:'default',moduleManaged:true);
                 yield new SettingDefinition('mails.transport', 'Transport', type: 'choice',
                     choices: ['mailpit' => 'Mailpit', 'smtp4dev' => 'smtp4dev']);
             }
@@ -58,10 +61,52 @@ final class SettingManagerPersistenceTest extends TestCase
         $cipher = new SettingSecretCipher('settings-test-secret');
         return [
             $entityManager,
-            new SettingManager($registry, $repository, $entityManager, $cipher),
+            new SettingManager($registry, $repository, $entityManager, $cipher,$participants),
             $repository,
             $cipher,
         ];
+    }
+
+    public function testRuntimeParticipantOwnsFlushAndRollbackWithoutReplayingStagedWrites(): void
+    {
+        $participant = new class implements SettingWriteParticipant {
+            public bool $fail=false;
+            public array $calls=[];
+            public function supports(array $keys): bool {return in_array('feature.enabled',$keys,true);}
+            public function write(Connection $connection,array $keys,callable $write): void
+            {
+                $this->calls[]=$keys;
+                $connection->transactional(function () use ($write): void {
+                    $write();
+                    if ($this->fail) throw new \DomainException('test.rollback');
+                });
+            }
+        };
+        [$em,$settings]=$this->services([$participant]);
+        try {
+            $settings->set('application.name','Name');
+            $settings->flush();
+            self::assertSame([],$participant->calls);
+            $settings->set('feature.enabled',false);
+            $settings->flush();
+            self::assertSame([['feature.enabled']],$participant->calls);
+            $participant->fail=true;
+            $settings->set('feature.enabled',true);
+            $settings->set('application.name','Changed');
+            try {
+                $settings->flush();
+                self::fail('Coordinated write must roll back.');
+            } catch (\DomainException $error) {
+                self::assertSame('test.rollback',$error->getMessage());
+            }
+            self::assertSame('0',$settings->get('feature.enabled'));
+            self::assertSame('Name',$settings->get('application.name'));
+            self::assertSame(['application.name','feature.enabled'],$participant->calls[1]);
+            $settings->flush();
+            self::assertCount(2,$participant->calls);
+        } finally {
+            $em->getConnection()->close();
+        }
     }
 
     public function testPersistsAndReadsSettingsAfterClearingEntityManager(): void
@@ -116,6 +161,45 @@ final class SettingManagerPersistenceTest extends TestCase
             $db->rollBack();
         } finally {
             if ($db->isTransactionActive()) $db->rollBack();
+            $db->close();
+        }
+    }
+
+    public function testModuleManagedReplacementUsesFreshLockedValueAndRejectsStaleRevision(): void
+    {
+        [$em,$settings] = $this->services();
+        $key = 'example.policy';
+        $db = $em->getConnection();
+        try {
+            $settings->set($key,'original');
+            $settings->flush();
+            self::assertSame('original',$settings->get($key));
+            $initial = $settings->currentSnapshot([$key]);
+            // Emulate another committed writer while the old entity is managed.
+            $db->executeStatement('UPDATE symsvel_settings SET '.$db->quoteIdentifier('value').' = ?, value_revision = ? WHERE setting_key = ?',
+                ['other',bin2hex(random_bytes(16)),$key]);
+            $other = $settings->currentSnapshot([$key]);
+            self::assertNotSame($initial['revision'],$other['revision']);
+            try {
+                $settings->replaceModuleManaged($key,'stale',$initial['revision']);
+                self::fail('Stale replacement must fail.');
+            } catch (\DomainException $error) {
+                self::assertSame('settings.module_managed.conflict',$error->getMessage());
+            }
+            // Returning to the stale in-memory value must actually write it.
+            $result = $settings->replaceModuleManaged($key,'original',$other['revision']);
+            self::assertSame('original',$result['values'][$key]);
+            self::assertNotSame($other['revision'],$result['revision']);
+            self::assertSame($result,$settings->currentSnapshot([$key]));
+            self::assertSame($result,$settings->replaceModuleManaged($key,'original',$result['revision']));
+            try {
+                $settings->replaceModuleManaged('application.name','bypass',$result['revision']);
+                self::fail('Ordinary parameter cannot use module-owned replacement.');
+            } catch (\InvalidArgumentException) {
+                self::assertSame($result,$settings->currentSnapshot([$key]));
+            }
+            self::assertFalse($db->isTransactionActive());
+        } finally {
             $db->close();
         }
     }

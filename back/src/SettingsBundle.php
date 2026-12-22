@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SymSvel\Module\Settings;
 
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use SymSvel\Module\Settings\Permission\SettingsPermissionProvider;
 use SymSvel\Module\Settings\DependencyInjection\SettingProviderOwnershipPass;
@@ -42,6 +43,8 @@ final class SettingsBundle extends AbstractBundle
         foreach ([FunctionalMaintenance::class, FunctionalMaintenanceSubscriber::class, SettingRepository::class, SettingRegistry::class, SettingKeyQualifier::class, SettingManager::class, SettingInventory::class, SettingInventoryDiff::class, SettingInventoryStore::class, SettingInventorySynchronizer::class, SyncSettingsInventoryCommand::class, SettingSecretCipher::class, SettingOnboarding::class, SettingPresentation::class, PublicSettingFilter::class, PublicSettingsController::class, BoSettingsController::class] as $service) {
             $builder->register($service, $service)->setAutowired(true)->setAutoconfigured(true);
         }
+        $builder->getDefinition(SettingManager::class)
+            ->setArgument('$writeParticipants',new TaggedIteratorArgument('symsvel.settings.write_participant'));
         // Bundle-owned providers use the same explicit tag as other native
         // modules. Do not rely on interface attribute discovery for this
         // required setting, or add a second tag through autoconfiguration.

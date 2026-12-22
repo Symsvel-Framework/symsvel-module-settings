@@ -25,6 +25,7 @@ const texts = {
     secret: 'Valeur confidentielle masquée', configured: 'Déjà configuré',
     required: 'Obligatoire', optional: 'Facultatif',
     invalid: 'Valeur invalide.', forbidden: 'Action interdite par les ACL.',
+    committedWriteIncomplete: 'Modification enregistrée, mais une opération associée reste inachevée. Vérifiez la récupération avant de recommencer.',
     session: 'Session expirée. Reconnectez-vous.', failure: 'Impossible de charger ou enregistrer.',
     verifying: 'Vérification de la session…', readOnly: 'Défini à l’installation · Lecture seule'
   },
@@ -37,6 +38,7 @@ const texts = {
     secret: 'Secret value hidden', configured: 'Already configured',
     required: 'Required', optional: 'Optional',
     invalid: 'Invalid value.', forbidden: 'Permission denied.',
+    committedWriteIncomplete: 'Change saved, but an associated operation is incomplete. Check recovery before retrying.',
     session: 'Session expired. Please sign in.', failure: 'Cannot load or save settings.',
     verifying: 'Checking session…', readOnly: 'Set during installation · Read-only'
   }
