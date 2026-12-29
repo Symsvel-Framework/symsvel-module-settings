@@ -222,3 +222,9 @@ EN: SettingManager::flush identifies keys passed to set (new or existing rows), 
 FR : un participant peut signaler CommittedWriteIncomplete uniquement après confirmation du commit de la modification SQL, si une opération associée échoue ensuite. Le contrôleur renvoie HTTP 503 et le code stable committed_write_incomplete, sans cause technique ; le BO recharge les valeurs et avertit en FR/EN de ne pas rejouer sans récupération. Le cas d'un commit incertain n'est pas assimilé à un commit réussi. Le participant conserve les preuves et reste responsable de la récupération. Le test vérifie la valeur persistée malgré le 503 et l'absence de rejeu.
 
 EN: a participant may report CommittedWriteIncomplete only after confirmed metadata commit if a subsequent required operation fails. The controller returns HTTP 503 and stable committed_write_incomplete without technical details; BO reloads values and warns in FR/EN against retry before recovery. An uncertain commit is not a successful commit. The participant retains evidence and owns recovery. The test verifies persisted value despite 503 and no replay.
+
+## Design System BO (2026-12-29)
+
+FR : Les groupes de réglages conservent leurs accordéons et leur grille métier responsive ; le panneau et la barre d'actions utilisent le Design System BO. Les contrôles texte utilisent les rayons, hauteurs et focus natifs. Utiliser le BO natif mis à jour avant la synchronisation du module (`symsvel update bo`, puis `symsvel update`). CI d'assemblage et CT visuels clair/sombre et responsive requis.
+
+EN: Settings groups retain their accordions and responsive business grid; the panel and action bar use the BO Design System. Text controls use native radius, height and focus. Update the native BO before synchronizing the module (`symsvel update bo`, then `symsvel update`). Assembly CI and light/dark responsive visual crash tests are required.
