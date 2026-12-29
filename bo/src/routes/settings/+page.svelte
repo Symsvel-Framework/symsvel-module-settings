@@ -144,9 +144,9 @@
 </script>
 
 <svelte:head><title>{t.title} | {$brandName} BO</title></svelte:head>
-<div class="settings">
+<div class="settings bo-page">
         <section class="panel bo-panel">
-          <div class="heading bo-cluster bo-u-between bo-u-start bo-u-gap-6"><div><h1>{t.heading}</h1><p>{t.intro}</p></div>
+          <div class="heading bo-cluster bo-u-between bo-u-start bo-u-gap-6"><div class="bo-page-heading"><h1 class="bo-page-title">{t.heading}</h1><p class="bo-page-description">{t.intro}</p></div>
             <Button type="button" variant="secondary" onclick={reload} disabled={loading}>{t.load}</Button>
           </div>
           {#if error}<Alert kind="error">{error}</Alert>{/if}
@@ -214,9 +214,7 @@
       </div>
 
 <style>
-  .settings { max-width: 1200px; margin: 0 auto; }
-  h1 { margin: 0; }
-  p, small { color: var(--bo-muted); }
+  p:not(.bo-page-description), small { color: var(--bo-muted); }
   .module-group { position: relative; border: 1px solid var(--bo-border); border-radius: var(--bo-radius-surface); margin: var(--bo-space-3) 0; overflow: visible; }
   .module-group:focus-within { z-index: 1; }
   .module-group summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer;
