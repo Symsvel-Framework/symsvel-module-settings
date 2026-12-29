@@ -161,9 +161,9 @@
                   <form class="setting" onsubmit={(event) => { event.preventDefault(); void save(item); }}>
                 <div>
                   {#if item.type === 'boolean' || item.type === 'choice'}
-                    <span class="field-label">{item.label}</span>
+                    <span class="field-label bo-label">{item.label}</span>
                   {:else}
-                    <label for={'setting-' + item.key}>{item.label}</label>
+                    <label class="bo-label" for={'setting-' + item.key}>{item.label}</label>
                   {/if}
                   <small>{item.key} · {item.required ? t.required : t.optional}</small>
                   {#if item.description}<p>{item.description}</p>{/if}
@@ -186,7 +186,7 @@
                     onChange={(value) => { drafts = { ...drafts, [item.key]: value }; }}
                     disabled={item.editable === false || Object.keys(item.choices ?? {}).length === 0 || saving !== null || loading} />
                 {:else}
-                  <input id={'setting-' + item.key}
+                  <input class="bo-control" id={'setting-' + item.key}
                     type={item.secret ? 'password' : (item.type === 'email' ? 'email' : (item.type === 'url' ? 'url' : 'text'))}
                     autocomplete="off" bind:value={drafts[item.key]}
                     placeholder={item.secret && item.configured ? t.secret : t.notSet}
@@ -228,11 +228,9 @@
   .module-group-fields { padding: 0 var(--bo-space-4); }
   .setting { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(190px, 1fr) auto;
     gap: var(--bo-space-4); align-items: center; padding: var(--bo-space-4) 0; border-top: 1px solid var(--bo-border); }
-  .setting label, .setting .field-label { display: block; font-weight: var(--bo-font-weight-bold); }
+  .setting label, .setting .field-label { display: block; }
   .setting small { display: block; font-size: var(--bo-font-size-filter-label); margin-top: var(--bo-space-1-25); }
   .setting p { font-size: var(--bo-font-size-sm); margin: var(--bo-space-1-25) 0; }
-  .setting input { width: 100%; padding: var(--bo-space-3); min-height: var(--bo-control-height); border: 1px solid var(--bo-border); border-radius: var(--bo-radius-control); font: inherit; min-width: 0; background: var(--bo-input); color: var(--bo-text); }
-  .setting input:focus-visible { outline: var(--bo-focus-width) solid var(--bo-focus); outline-offset: var(--bo-focus-offset); }
   .setting :global(.bo-dropdown) { width: 100%; }
   @media (max-width: 800px) { .setting { grid-template-columns: 1fr; } .panel { padding: var(--bo-space-4); } }
 </style>
