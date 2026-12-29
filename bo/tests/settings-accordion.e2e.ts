@@ -8,9 +8,12 @@ test('all settings accordions start closed and keep the selected group on refres
   await page.goto('http://localhost:4173/settings');
   const groups = page.locator('details.module-group');
   await expect(groups).toHaveCount(2);
+  await expect(page.locator('.settings .bo-panel')).toHaveCSS('border-radius', '6px');
   await expect(page.locator('details.module-group[open]')).toHaveCount(0);
   await groups.nth(0).locator('summary').click();
   await expect(groups.nth(0)).toHaveAttribute('open', '');
+  await expect(groups.nth(0).locator('input')).toHaveCSS('min-height', '44px');
+  await expect(groups.nth(0).locator('input')).toHaveCSS('border-radius', '4px');
   await groups.nth(1).locator('summary').click();
   await expect(groups.nth(0)).not.toHaveAttribute('open', '');
   await expect(groups.nth(1)).toHaveAttribute('open', '');

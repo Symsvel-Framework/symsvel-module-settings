@@ -145,8 +145,8 @@
 
 <svelte:head><title>{t.title} | {$brandName} BO</title></svelte:head>
 <div class="settings">
-        <section class="panel">
-          <div class="heading"><div><h1>{t.heading}</h1><p>{t.intro}</p></div>
+        <section class="panel bo-panel">
+          <div class="heading bo-cluster bo-u-between bo-u-start bo-u-gap-6"><div><h1>{t.heading}</h1><p>{t.intro}</p></div>
             <Button type="button" variant="secondary" onclick={reload} disabled={loading}>{t.load}</Button>
           </div>
           {#if error}<Alert kind="error">{error}</Alert>{/if}
@@ -215,26 +215,24 @@
 
 <style>
   .settings { max-width: 1200px; margin: 0 auto; }
-  .panel { padding: 28px; background: var(--bo-surface); color: var(--bo-text); border: 1px solid var(--bo-border); border-radius: 14px; }
-  .heading { display: flex; align-items: start; justify-content: space-between; gap: 24px; }
   h1 { margin: 0; }
   p, small { color: var(--bo-muted); }
-  .module-group { position: relative; border: 1px solid var(--bo-border); border-radius: 10px; margin: 12px 0; overflow: visible; }
+  .module-group { position: relative; border: 1px solid var(--bo-border); border-radius: var(--bo-radius-surface); margin: var(--bo-space-3) 0; overflow: visible; }
   .module-group:focus-within { z-index: 1; }
   .module-group summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer;
-    padding: 16px 18px; font-size: 1.05rem; font-weight: 700; text-transform: capitalize; background: var(--bo-surface-muted); border-radius: 9px; }
+    padding: var(--bo-space-4); font-size: 1.05rem; font-weight: var(--bo-font-weight-bold); text-transform: capitalize; background: var(--bo-surface-muted); border-radius: var(--bo-radius-control); }
   .module-group summary:hover { background: var(--bo-surface); }
-  .module-group summary:focus-visible { background: var(--bo-surface-muted); outline: 2px solid var(--bo-focus); outline-offset: -2px; }
-  .module-group summary small { font-size: .85rem; font-weight: 600; color: var(--bo-muted); }
-  .module-group[open] summary { border-bottom: 1px solid var(--bo-border); border-radius: 9px 9px 0 0; }
-  .module-group-fields { padding: 0 18px; }
+  .module-group summary:focus-visible { background: var(--bo-surface-muted); outline: var(--bo-focus-width) solid var(--bo-focus); outline-offset: calc(-1 * var(--bo-focus-offset)); }
+  .module-group summary small { font-size: var(--bo-font-size-compact); font-weight: var(--bo-font-weight-medium); color: var(--bo-muted); }
+  .module-group[open] summary { border-bottom: 1px solid var(--bo-border); border-radius: var(--bo-radius-control) var(--bo-radius-control) 0 0; }
+  .module-group-fields { padding: 0 var(--bo-space-4); }
   .setting { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(190px, 1fr) auto;
-    gap: 18px; align-items: center; padding: 18px 0; border-top: 1px solid var(--bo-border); }
-  .setting label, .setting .field-label { display: block; font-weight: 700; }
-  .setting small { display: block; font-size: .78rem; margin-top: 5px; }
-  .setting p { font-size: .86rem; margin: 5px 0; }
-  .setting input { width: 100%; padding: 12px; border: 1px solid var(--bo-border); border-radius: 8px; font: inherit; min-width: 0; background: var(--bo-input); color: var(--bo-text); }
-  .setting input:focus-visible { outline: 2px solid var(--bo-focus); outline-offset: 2px; }
+    gap: var(--bo-space-4); align-items: center; padding: var(--bo-space-4) 0; border-top: 1px solid var(--bo-border); }
+  .setting label, .setting .field-label { display: block; font-weight: var(--bo-font-weight-bold); }
+  .setting small { display: block; font-size: var(--bo-font-size-filter-label); margin-top: var(--bo-space-1-25); }
+  .setting p { font-size: var(--bo-font-size-sm); margin: var(--bo-space-1-25) 0; }
+  .setting input { width: 100%; padding: var(--bo-space-3); min-height: var(--bo-control-height); border: 1px solid var(--bo-border); border-radius: var(--bo-radius-control); font: inherit; min-width: 0; background: var(--bo-input); color: var(--bo-text); }
+  .setting input:focus-visible { outline: var(--bo-focus-width) solid var(--bo-focus); outline-offset: var(--bo-focus-offset); }
   .setting :global(.bo-dropdown) { width: 100%; }
-  @media (max-width: 800px) { .setting { grid-template-columns: 1fr; } .panel { padding: 18px; } }
+  @media (max-width: 800px) { .setting { grid-template-columns: 1fr; } .panel { padding: var(--bo-space-4); } }
 </style>
