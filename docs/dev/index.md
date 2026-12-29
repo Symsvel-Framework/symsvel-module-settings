@@ -234,3 +234,9 @@ EN: Settings groups retain their accordions and responsive business grid; the pa
 FR : Les paramètres textuels utilisent `bo-control` et `bo-label` ; la grille à trois colonnes et le composant Dropdown restent inchangés. Les styles génériques sont fournis par le BO `dev`. Aucun changement des API, de la logique métier ni des dictionnaires FR/EN.
 
 EN: Text settings use `bo-control` and `bo-label`; the three-column grid and Dropdown component remain unchanged. The generic styles are supplied by the BO `dev` host. APIs, business logic and FR/EN dictionaries are unchanged.
+
+## Design System BO — hiérarchie des pages / page hierarchy (29/12/2026)
+
+FR : Les pages BO utilisent `bo-page`, `bo-page-heading`, `bo-page-title` et `bo-page-description` du BO natif. Les panneaux embarqués conservent leur largeur disponible et les accordéons leur structure. Mettre à jour le BO `dev` avant la synchronisation du module. Aucun changement de chaînes FR/EN, d’API ou d’ACL. CT visuel clair/sombre et responsive requis.
+
+EN: BO pages use native BO `bo-page`, `bo-page-heading`, `bo-page-title` and `bo-page-description`. Embedded panels retain their available width and accordions retain their structure. Update the BO `dev` host before synchronizing the module. No FR/EN copy, API or ACL changes. Light/dark and responsive visual crash tests are required.
