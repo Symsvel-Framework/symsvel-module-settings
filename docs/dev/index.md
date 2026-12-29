@@ -228,3 +228,9 @@ EN: a participant may report CommittedWriteIncomplete only after confirmed metad
 FR : Les groupes de réglages conservent leurs accordéons et leur grille métier responsive ; le panneau et la barre d'actions utilisent le Design System BO. Les contrôles texte utilisent les rayons, hauteurs et focus natifs. Utiliser le BO natif mis à jour avant la synchronisation du module (`symsvel update bo`, puis `symsvel update`). CI d'assemblage et CT visuels clair/sombre et responsive requis.
 
 EN: Settings groups retain their accordions and responsive business grid; the panel and action bar use the BO Design System. Text controls use native radius, height and focus. Update the native BO before synchronizing the module (`symsvel update bo`, then `symsvel update`). Assembly CI and light/dark responsive visual crash tests are required.
+
+## Design System BO — formulaires / forms (29/12/2026)
+
+FR : Les paramètres textuels utilisent `bo-control` et `bo-label` ; la grille à trois colonnes et le composant Dropdown restent inchangés. Les styles génériques sont fournis par le BO `dev`. Aucun changement des API, de la logique métier ni des dictionnaires FR/EN.
+
+EN: Text settings use `bo-control` and `bo-label`; the three-column grid and Dropdown component remain unchanged. The generic styles are supplied by the BO `dev` host. APIs, business logic and FR/EN dictionaries are unchanged.
